@@ -1,8 +1,8 @@
-
 {
   "expo": {
     "name": "ApnaWorld",
     "slug": "apnaworld",
+    "owner": "apnaworld",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -13,6 +13,11 @@
     "plugins": [
       "@react-native-firebase/app",
       "@react-native-firebase/auth"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "52e96896-75c6-4a08-82f0-c6a486435a4f"
+      }
+    }
   }
 }
