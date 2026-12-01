@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,27 +12,129 @@ import {
   ScrollView
 } from 'react-native';
 
+import { initializeApp, getApps, getApp } from 'firebase/app';
+
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+  onAuthStateChanged,
+  signOut
+} from 'firebase/auth';
+
+// FIREBASE CONFIGURATION
+const firebaseConfig = {
+  apiKey: "AIzaSyDyPYItX74q8asl1mCmcfaVsGeJIxBCkqk",
+  authDomain: "apnaworld-383a5.firebaseapp.com",
+  projectId: "apnaworld-383a5",
+  storageBucket: "apnaworld-383a5.firebasestorage.app",
+  messagingSenderId: "15865577926",
+  appId: "1:15865577926:web:440cdc647122b7d3d432c7"
+};
+
+const firebaseApp = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfig);
+
+const auth = getAuth(firebaseApp);
+
 export default function App() {
   const [screen, setScreen] = useState('home');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  const handleSubmit = async () => {
     if (screen === 'register' && !name.trim()) {
-      Alert.alert('Missing Information', 'Please enter your name.');
+      Alert.alert('Error', 'Please enter your name.');
       return;
     }
 
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Missing Information', 'Please fill in all fields.');
+      Alert.alert('Error', 'Please fill in all fields.');
       return;
     }
 
-    Alert.alert(
-      'ApnaWorld',
-      'Your account system will be connected soon.'
-    );
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      if (screen === 'register') {
+        const result = await createUserWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password
+        );
+
+        await updateProfile(result.user, {
+          displayName: name.trim()
+        });
+
+        setUser(result.user);
+        Alert.alert('Success', 'Welcome to ApnaWorld!');
+      } else {
+        const result = await signInWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password
+        );
+
+        setUser(result.user);
+        Alert.alert('Success', 'Login successful!');
+      }
+
+      setName('');
+      setEmail('');
+      setPassword('');
+      setScreen('home');
+
+    } catch (error) {
+      let message = error.message;
+
+      if (error.code === 'auth/email-already-in-use') {
+        message = 'This email is already registered.';
+      } else if (error.code === 'auth/invalid-email') {
+        message = 'Please enter a valid email address.';
+      } else if (error.code === 'auth/weak-password') {
+        message = 'Please use a stronger password.';
+      } else if (
+        error.code === 'auth/invalid-credential' ||
+        error.code === 'auth/wrong-password' ||
+        error.code === 'auth/user-not-found'
+      ) {
+        message = 'Incorrect email or password.';
+      }
+
+      Alert.alert('Account Error', message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setUser(null);
+      setScreen('home');
+      Alert.alert('ApnaWorld', 'You have logged out.');
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    }
   };
 
   return (
@@ -72,7 +174,46 @@ export default function App() {
           </Text>
         </View>
 
-        {screen === 'home' ? (
+        {user ? (
+          <View style={styles.card}>
+            <Text style={styles.heading}>
+              Welcome to ApnaWorld!
+            </Text>
+
+            <Text style={styles.description}>
+              Hello, {user.displayName || 'User'}!
+            </Text>
+
+            <Text style={styles.userEmail}>
+              {user.email}
+            </Text>
+
+            <Text style={styles.description}>
+              Your account is successfully connected.
+            </Text>
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={() => Alert.alert(
+                'ApnaWorld',
+                'Your profile features are coming soon!'
+              )}
+            >
+              <Text style={styles.primaryButtonText}>
+                My Account
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={handleLogout}
+            >
+              <Text style={styles.secondaryButtonText}>
+                Log Out
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : screen === 'home' ? (
           <View style={styles.card}>
             <Text style={styles.heading}>
               Connect. Discover. Belong.
@@ -141,11 +282,14 @@ export default function App() {
             <TouchableOpacity
               style={styles.primaryButton}
               onPress={handleSubmit}
+              disabled={loading}
             >
               <Text style={styles.primaryButtonText}>
-                {screen === 'register'
-                  ? 'Create Account'
-                  : 'Log In'}
+                {loading
+                  ? 'Please wait...'
+                  : screen === 'register'
+                    ? 'Create Account'
+                    : 'Log In'}
               </Text>
             </TouchableOpacity>
 
@@ -164,9 +308,11 @@ export default function App() {
           <Text style={styles.footerText}>
             Made with love in India
           </Text>
+
           <Text style={styles.footerSmall}>
             A World of People. Just for You.
           </Text>
+
           <Text style={styles.footerSmall}>
             For adults 18+
           </Text>
@@ -288,6 +434,12 @@ const styles = StyleSheet.create({
     color: '#777386',
     textAlign: 'center',
     lineHeight: 23,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#7838D8',
+    textAlign: 'center',
+    marginVertical: 12,
   },
   input: {
     backgroundColor: '#FAF9FC',
