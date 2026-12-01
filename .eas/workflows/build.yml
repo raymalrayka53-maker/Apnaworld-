@@ -1,0 +1,14 @@
+name: ApnaWorld Android Build
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build_android:
+    name: Build ApnaWorld APK
+    type: build
+    params:
+      platform: android
+      profile: development
