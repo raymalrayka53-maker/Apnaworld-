@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "15865577926",
+    "project_id": "apnaworld-383a5",
+    "storage_bucket": "apnaworld-383a5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:15865577926:android:a566244d8f7cde72d432c7",
+        "android_client_info": {
+          "package_name": "com.apnaworld.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyApDhIENH9JJx0BRHYQefztlVlil7qPhQk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
