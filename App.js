@@ -20,79 +20,100 @@ export default function App() {
 
   const handleSubmit = () => {
     if (screen === 'register' && !name.trim()) {
-      Alert.alert('માહિતી અધૂરી છે', 'તમારું નામ લખો.');
+      Alert.alert('Missing Information', 'Please enter your name.');
       return;
     }
+
     if (!email.trim() || !password.trim()) {
-      Alert.alert('માહિતી અધૂરી છે', 'બધી વિગતો ભરો.');
+      Alert.alert('Missing Information', 'Please fill in all fields.');
       return;
     }
-    Alert.alert('ApnaWorld', 'Firebase જોડવાનું હજુ બાકી છે.');
+
+    Alert.alert(
+      'ApnaWorld',
+      'Your account system will be connected soon.'
+    );
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#080611" barStyle="light-content" />
-
-      <View style={styles.glowOne} />
-      <View style={styles.glowTwo} />
+      <StatusBar
+        backgroundColor="#FFFFFF"
+        barStyle="dark-content"
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.logoCircle}>
-          <Text style={styles.logoIcon}>A</Text>
-          <Text style={styles.logoPeople}>● ● ●</Text>
+        <View style={styles.header}>
+          <View style={styles.logoBox}>
+            <Text style={styles.logoA}>A</Text>
+            <View style={styles.peopleRow}>
+              <View style={styles.personOne} />
+              <View style={styles.personTwo} />
+              <View style={styles.personThree} />
+            </View>
+          </View>
+
+          <Text style={styles.brand}>
+            Apna<Text style={styles.brandPink}>World</Text>
+          </Text>
         </View>
 
-        <Text style={styles.logo}>
-          Apna<Text style={styles.pink}>World</Text>
-        </Text>
+        <View style={styles.hero}>
+          <Text style={styles.heroTitle}>
+            Welcome to your world
+          </Text>
 
-        <Text style={styles.tagline}>
-          Connect • Discover • Make Friends
-        </Text>
-
-        <View style={styles.line} />
+          <Text style={styles.heroDescription}>
+            Discover people nearby, connect with friends
+            and explore new cities across India.
+          </Text>
+        </View>
 
         {screen === 'home' ? (
           <View style={styles.card}>
-            <Text style={styles.heading}>તમારી દુનિયામાં સ્વાગત છે ❤️</Text>
+            <Text style={styles.heading}>
+              Connect. Discover. Belong.
+            </Text>
+
             <Text style={styles.description}>
-              નવા મિત્રો શોધો, નજીકના લોકો સાથે જોડાઓ
-              અને તમારી પોતાની દુનિયા બનાવો.
+              Your world is full of people waiting to connect.
+              Start discovering today!
             </Text>
 
             <TouchableOpacity
-              style={styles.button}
+              style={styles.primaryButton}
               onPress={() => setScreen('register')}
             >
-              <Text style={styles.buttonText}>
-                ✨  નવું એકાઉન્ટ બનાવો
+              <Text style={styles.primaryButtonText}>
+                Create Account
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.outlineButton}
+              style={styles.secondaryButton}
               onPress={() => setScreen('login')}
             >
-              <Text style={styles.outlineText}>
-                પહેલેથી એકાઉન્ટ છે? લોગિન કરો
+              <Text style={styles.secondaryButtonText}>
+                Already have an account? Log In
               </Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.card}>
             <Text style={styles.heading}>
-              {screen === 'register' ? 'નવું એકાઉન્ટ બનાવો' : 'ફરી સ્વાગત છે ❤️'}
+              {screen === 'register'
+                ? 'Create Your Account'
+                : 'Welcome Back'}
             </Text>
 
             {screen === 'register' && (
               <TextInput
                 style={styles.input}
-                placeholder="તમારું નામ"
-                placeholderTextColor="#999"
+                placeholder="Full Name"
+                placeholderTextColor="#999999"
                 value={name}
                 onChangeText={setName}
               />
@@ -100,8 +121,8 @@ export default function App() {
 
             <TextInput
               style={styles.input}
-              placeholder="ઈમેલ એડ્રેસ"
-              placeholderTextColor="#999"
+              placeholder="Email Address"
+              placeholderTextColor="#999999"
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -110,37 +131,46 @@ export default function App() {
 
             <TextInput
               style={styles.input}
-              placeholder="પાસવર્ડ"
-              placeholderTextColor="#999"
+              placeholder="Password"
+              placeholderTextColor="#999999"
               secureTextEntry
               value={password}
               onChangeText={setPassword}
             />
 
             <TouchableOpacity
-              style={styles.button}
+              style={styles.primaryButton}
               onPress={handleSubmit}
             >
-              <Text style={styles.buttonText}>
-                {screen === 'register' ? 'એકાઉન્ટ બનાવો' : 'લોગિન કરો'}
+              <Text style={styles.primaryButtonText}>
+                {screen === 'register'
+                  ? 'Create Account'
+                  : 'Log In'}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.outlineButton}
+              style={styles.secondaryButton}
               onPress={() => setScreen('home')}
             >
-              <Text style={styles.outlineText}>← પાછા જાઓ</Text>
+              <Text style={styles.secondaryButtonText}>
+                Back to Home
+              </Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <Text style={styles.footer}>
-          Made with ❤️ in India
-        </Text>
-        <Text style={styles.footerSmall}>
-          A World of People... Just for You
-        </Text>
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            Made with love in India
+          </Text>
+          <Text style={styles.footerSmall}>
+            A World of People. Just for You.
+          </Text>
+          <Text style={styles.footerSmall}>
+            For adults 18+
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -149,146 +179,162 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080611',
+    backgroundColor: '#FFFFFF',
   },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 25,
+    paddingBottom: 30,
+  },
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 22,
-    paddingVertical: 40,
+    marginBottom: 65,
   },
-  glowOne: {
-    position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: '#451080',
-    opacity: 0.35,
-    top: -100,
-    right: -100,
-  },
-  glowTwo: {
-    position: 'absolute',
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: '#9D075E',
-    opacity: 0.22,
-    bottom: -100,
-    left: -100,
-  },
-  logoCircle: {
-    width: 105,
-    height: 105,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: '#D63BFF',
-    backgroundColor: '#211039',
-    justifyContent: 'center',
+  logoBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: '#F2E9FF',
+    borderWidth: 1,
+    borderColor: '#E5D2FF',
     alignItems: 'center',
-    marginBottom: 18,
-    elevation: 12,
+    justifyContent: 'center',
+    marginRight: 11,
   },
-  logoIcon: {
-    color: '#FFFFFF',
-    fontSize: 62,
+  logoA: {
+    color: '#7838D8',
+    fontSize: 27,
     fontWeight: '900',
-    lineHeight: 68,
+    lineHeight: 29,
   },
-  logoPeople: {
-    color: '#FF42C8',
-    fontSize: 10,
-    letterSpacing: 3,
+  peopleRow: {
+    flexDirection: 'row',
+    position: 'absolute',
+    bottom: 5,
+    alignItems: 'center',
   },
-  logo: {
-    fontSize: 39,
+  personOne: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#F04E9B',
+    marginHorizontal: 2,
+  },
+  personTwo: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#7838D8',
+    marginHorizontal: 2,
+  },
+  personThree: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#F04E9B',
+    marginHorizontal: 2,
+  },
+  brand: {
+    fontSize: 25,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -1,
+    color: '#25213A',
+    letterSpacing: -0.8,
   },
-  pink: {
-    color: '#F23ACB',
+  brandPink: {
+    color: '#A34BE8',
   },
-  tagline: {
-    color: '#C5A9E8',
-    fontSize: 13,
-    marginTop: 10,
+  hero: {
+    alignItems: 'center',
+    marginBottom: 35,
+  },
+  heroTitle: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: '#25213A',
     textAlign: 'center',
   },
-  line: {
-    width: 90,
-    height: 3,
-    backgroundColor: '#D83BEB',
-    borderRadius: 5,
-    marginTop: 22,
+  heroDescription: {
+    fontSize: 15,
+    lineHeight: 24,
+    color: '#777386',
+    textAlign: 'center',
+    marginTop: 13,
+    paddingHorizontal: 5,
   },
   card: {
     width: '100%',
-    backgroundColor: '#171124',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#59316F',
-    padding: 23,
-    borderRadius: 24,
-    marginTop: 32,
-    elevation: 8,
+    borderColor: '#EEEAF5',
+    padding: 22,
+    elevation: 4,
+    shadowColor: '#7A55A5',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
   },
   heading: {
-    fontSize: 23,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#29243B',
     textAlign: 'center',
-    marginBottom: 18,
+    marginBottom: 15,
   },
   description: {
-    color: '#C8BED5',
-    fontSize: 15,
+    fontSize: 14,
+    color: '#777386',
     textAlign: 'center',
-    lineHeight: 25,
+    lineHeight: 23,
   },
   input: {
-    backgroundColor: '#292039',
+    backgroundColor: '#FAF9FC',
     borderWidth: 1,
-    borderColor: '#563B70',
+    borderColor: '#E9E4F0',
     borderRadius: 13,
     padding: 16,
-    marginTop: 15,
-    color: '#FFFFFF',
-    fontSize: 16,
+    marginTop: 14,
+    color: '#25213A',
+    fontSize: 15,
   },
-  button: {
-    backgroundColor: '#A52BCE',
+  primaryButton: {
+    backgroundColor: '#813CE0',
     padding: 17,
     borderRadius: 14,
     marginTop: 25,
-    elevation: 5,
+    elevation: 3,
   },
-  buttonText: {
+  primaryButtonText: {
     color: '#FFFFFF',
     textAlign: 'center',
-    fontSize: 17,
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '800',
   },
-  outlineButton: {
-    borderWidth: 1,
-    borderColor: '#C13AE6',
+  secondaryButton: {
     padding: 15,
     borderRadius: 14,
-    marginTop: 15,
+    marginTop: 10,
   },
-  outlineText: {
-    color: '#F1B7FF',
+  secondaryButtonText: {
+    color: '#7838D8',
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: 14,
+    fontWeight: '600',
   },
   footer: {
-    color: '#D4B4E8',
-    marginTop: 35,
+    alignItems: 'center',
+    marginTop: 55,
+  },
+  footerText: {
+    color: '#6D6480',
     fontSize: 14,
+    fontWeight: '600',
   },
   footerSmall: {
-    color: '#88749E',
-    marginTop: 8,
+    color: '#A19AAA',
     fontSize: 12,
+    marginTop: 8,
   },
 });
