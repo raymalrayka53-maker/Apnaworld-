@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "ApnaWorld",
@@ -7,6 +8,10 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.apnaworld.app"
-    }
+    },
+    "plugins": [
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth"
+    ]
   }
 }
