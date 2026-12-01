@@ -6,6 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./apnaworld-icon.png",
     "android": {
       "package": "com.apnaworld.app",
       "googleServicesFile": "./google-services.json"
