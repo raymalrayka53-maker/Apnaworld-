@@ -1,4 +1,4 @@
-name: ApnaWorld Android Build
+name: ApnaWorld Setup
 
 on:
   push:
@@ -6,9 +6,10 @@ on:
       - main
 
 jobs:
-  build_android:
-    name: Build ApnaWorld APK
-    type: build
-    params:
-      platform: android
-      profile: development
+  setup:
+    steps:
+      - uses: eas/checkout
+      - name: Initialize EAS project
+        run: npx eas-cli@latest init --account apnaworld --non-interactive
+      - name: Show app config
+        run: cat app.json
