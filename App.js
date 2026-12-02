@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, ActivityIndicator, Alert
+  ScrollView, ActivityIndicator, Alert, SafeAreaView
 } from 'react-native';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -71,6 +71,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [isRegister, setIsRegister] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -87,7 +88,7 @@ export default function App() {
   const [searchCityName, setSearchCityName] = useState('');
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async currentUser => {
       setUser(currentUser);
 
       if (currentUser) {
@@ -118,12 +119,12 @@ export default function App() {
 
   async function register() {
     if (!name.trim() || !city.trim() || !email.trim() || !password) {
-      Alert.alert('માહિતી', 'બધી વિગતો ભરો.');
+      Alert.alert('Missing Information', 'Please fill in all fields.');
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Password', 'Password ઓછામાં ઓછો 6 અક્ષરનો હોવો જોઈએ.');
+      Alert.alert('Password', 'Password must be at least 6 characters.');
       return;
     }
 
@@ -145,7 +146,7 @@ export default function App() {
       setProfileName(name.trim());
       setProfileCity(city.trim());
 
-      Alert.alert('સફળતા', 'તમારું Account બની ગયું છે.');
+      Alert.alert('Success', 'Your account has been created.');
     } catch (error) {
       Alert.alert('Registration Error', error.message);
     }
@@ -155,7 +156,7 @@ export default function App() {
 
   async function login() {
     if (!email.trim() || !password) {
-      Alert.alert('માહિતી', 'Email અને Password લખો.');
+      Alert.alert('Missing Information', 'Enter your email and password.');
       return;
     }
 
@@ -174,7 +175,7 @@ export default function App() {
     if (!user) return;
 
     if (!profileName.trim() || !profileCity.trim()) {
-      Alert.alert('માહિતી', 'નામ અને શહેર લખો.');
+      Alert.alert('Missing Information', 'Enter your name and city.');
       return;
     }
 
@@ -185,12 +186,13 @@ export default function App() {
       let longitude = null;
 
       if (nearbyVisible) {
-        const permission = await Location.requestForegroundPermissionsAsync();
+        const permission =
+          await Location.requestForegroundPermissionsAsync();
 
         if (permission.status !== 'granted') {
           Alert.alert(
             'Location Permission',
-            'Nearby શોધવા માટે Location Permission આપવી જરૂરી છે.'
+            'Please allow location access to use Nearby People.'
           );
           setBusy(false);
           return;
@@ -223,7 +225,7 @@ export default function App() {
         await deleteDoc(doc(db, 'publicProfiles', user.uid));
       }
 
-      Alert.alert('સફળતા', 'તમારી Profile Save થઈ ગઈ છે.');
+      Alert.alert('Success', 'Your profile has been saved.');
     } catch (error) {
       Alert.alert('Save Error', error.message);
     }
@@ -233,7 +235,7 @@ export default function App() {
 
   async function searchCity() {
     if (!searchCityName.trim()) {
-      Alert.alert('શહેર લખો', 'કયું શહેર શોધવું છે તે લખો.');
+      Alert.alert('Enter a City', 'Please enter the city you want to search.');
       return;
     }
 
@@ -255,7 +257,10 @@ export default function App() {
       setPeople(results);
 
       if (results.length === 0) {
-        Alert.alert('પરિણામ નથી', 'આ શહેરમાં કોઈ Discoverable Profile મળી નથી.');
+        Alert.alert(
+          'No Results',
+          'No discoverable profiles were found in this city.'
+        );
       }
     } catch (error) {
       Alert.alert('Search Error', error.message);
@@ -269,10 +274,14 @@ export default function App() {
     setPeople([]);
 
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission =
+        await Location.requestForegroundPermissionsAsync();
 
       if (permission.status !== 'granted') {
-        Alert.alert('Location', 'Nearby શોધવા Location Permission આપો.');
+        Alert.alert(
+          'Location Permission',
+          'Please allow location access to find nearby people.'
+        );
         setBusy(false);
         return;
       }
@@ -314,8 +323,8 @@ export default function App() {
 
       if (results.length === 0) {
         Alert.alert(
-          'કોઈ વ્યક્તિ મળી નથી',
-          'તમારી આસપાસ 100 કિમી સુધી કોઈ Nearby Visibility ON કરનાર વ્યક્તિ મળી નથી.'
+          'No People Found',
+          'No users with Nearby Visibility enabled were found within 100 KM.'
         );
       }
     } catch (error) {
@@ -335,307 +344,818 @@ export default function App() {
     }
   }
 
+  function goTo(nextScreen) {
+    setScreen(nextScreen);
+    setPeople([]);
+  }
+
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1769aa" />
-        <Text>ApnaWorld Loading...</Text>
+        <ActivityIndicator size="large" color="#405de6" />
+        <Text style={styles.loadingText}>ApnaWorld Loading...</Text>
       </View>
     );
   }
 
   if (!user) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.logo}>ApnaWorld</Text>
-        <Text style={styles.heading}>નવા લોકો સાથે જોડાઓ</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="તમારું નામ (Registration માટે)"
-          value={name}
-          onChangeText={setName}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="તમારું શહેર (Registration માટે)"
-          value={city}
-          onChangeText={setCity}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <TouchableOpacity style={styles.button} onPress={register} disabled={busy}>
-          <Text style={styles.buttonText}>
-            {busy ? 'Please Wait...' : 'નવું Account બનાવો'}
+      <SafeAreaView style={styles.authScreen}>
+        <ScrollView contentContainerStyle={styles.authContainer}>
+          <Text style={styles.logo}>ApnaWorld</Text>
+          <Text style={styles.authSubtitle}>
+            Connect. Discover. Explore.
           </Text>
-        </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button2} onPress={login} disabled={busy}>
-          <Text style={styles.buttonText}>Login કરો</Text>
-        </TouchableOpacity>
-      </ScrollView>
+          <Text style={styles.authHeading}>
+            {isRegister ? 'Create Account' : 'Welcome Back'}
+          </Text>
+
+          {isRegister && (
+            <>
+              <TextInput
+                style={styles.input}
+                placeholder="Full Name"
+                placeholderTextColor="#888"
+                value={name}
+                onChangeText={setName}
+              />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Your City"
+                placeholderTextColor="#888"
+                value={city}
+                onChangeText={setCity}
+              />
+            </>
+          )}
+
+          <TextInput
+            style={styles.input}
+            placeholder="Email Address"
+            placeholderTextColor="#888"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor="#888"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
+
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={isRegister ? register : login}
+            disabled={busy}
+          >
+            <Text style={styles.primaryButtonText}>
+              {busy ? 'Please Wait...' :
+                isRegister ? 'Create Account' : 'Log In'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setIsRegister(!isRegister)}
+            style={styles.switchAuth}
+          >
+            <Text style={styles.switchAuthText}>
+              {isRegister
+                ? 'Already have an account? Log In'
+                : "Don't have an account? Sign Up"}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.logo}>ApnaWorld</Text>
-
-      <Text style={styles.heading}>
-        {screen === 'home' ? 'Home' :
-          screen === 'profile' ? 'My Profile' :
-          screen === 'nearby' ? 'Nearby People' : 'Search by City'}
-      </Text>
-
-      {screen === 'home' && (
-        <View>
-          <Text style={styles.welcome}>
-            સ્વાગત છે, {profileName || 'User'}!
-          </Text>
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => setScreen('nearby')}
-          >
-            <Text style={styles.buttonText}>100 KM સુધી Nearby People શોધો</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => setScreen('city')}
-          >
-            <Text style={styles.buttonText}>શહેર પ્રમાણે લોકો શોધો</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => setScreen('profile')}
-          >
-            <Text style={styles.buttonText}>My Profile</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.button2} onPress={logout}>
-            <Text style={styles.buttonText}>Logout</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {screen === 'profile' && (
-        <View>
-          <TextInput
-            style={styles.input}
-            placeholder="તમારું નામ"
-            value={profileName}
-            onChangeText={setProfileName}
-          />
-
-          <TextInput
-            style={styles.input}
-            placeholder="તમારું શહેર"
-            value={profileCity}
-            onChangeText={setProfileCity}
-          />
-
-          <TouchableOpacity
-            style={styles.toggle}
-            onPress={() => setCityVisible(!cityVisible)}
-          >
-            <Text style={styles.toggleText}>
-              City Visibility: {cityVisible ? 'ON' : 'OFF'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.toggle}
-            onPress={() => setNearbyVisible(!nearbyVisible)}
-          >
-            <Text style={styles.toggleText}>
-              Nearby Visibility: {nearbyVisible ? 'ON' : 'OFF'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={saveProfile}
-            disabled={busy}
-          >
-            <Text style={styles.buttonText}>
-              {busy ? 'Saving...' : 'Save Profile'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {screen === 'nearby' && (
-        <View>
-          <Text style={styles.info}>
-            તમારી આસપાસ 100 કિમી સુધી Nearby Visibility ON કરનાર લોકોને શોધો.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={searchNearby}
-            disabled={busy}
-          >
-            <Text style={styles.buttonText}>
-              {busy ? 'Searching...' : 'Search Nearby People'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {screen === 'city' && (
-        <View>
-          <TextInput
-            style={styles.input}
-            placeholder="શહેરનું નામ લખો"
-            value={searchCityName}
-            onChangeText={setSearchCityName}
-          />
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={searchCity}
-            disabled={busy}
-          >
-            <Text style={styles.buttonText}>
-              {busy ? 'Searching...' : 'Search City'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {people.map(person => (
-        <View style={styles.personCard} key={person.id}>
-          <Text style={styles.personName}>{person.name}</Text>
-          <Text style={styles.info}>{person.city}</Text>
-          {typeof person.distance === 'number' && (
-            <Text style={styles.info}>
-              અંતર: {person.distance.toFixed(1)} KM
-            </Text>
-          )}
-        </View>
-      ))}
-
-      {screen !== 'home' && (
-        <TouchableOpacity
-          style={styles.button2}
-          onPress={() => {
-            setScreen('home');
-            setPeople([]);
-          }}
-        >
-          <Text style={styles.buttonText}>Home પર પાછા જાઓ</Text>
+    <SafeAreaView style={styles.app}>
+      <View style={styles.topBar}>
+        <Text style={styles.logoSmall}>ApnaWorld</Text>
+        <TouchableOpacity onPress={logout}>
+          <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
-      )}
-    </ScrollView>
+      </View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+      >
+        {screen === 'home' && (
+          <View>
+            <Text style={styles.pageTitle}>Home</Text>
+            <Text style={styles.welcomeText}>
+              Welcome, {profileName || 'User'}!
+            </Text>
+            <Text style={styles.subText}>
+              Discover people and connect with your world.
+            </Text>
+
+            <Text style={styles.sectionTitle}>Discover People</Text>
+
+            <View style={styles.storyRow}>
+              <TouchableOpacity
+                style={styles.storyItem}
+                onPress={() => goTo('nearby')}
+              >
+                <View style={styles.storyCircle}>
+                  <Text style={styles.storyIcon}>📍</Text>
+                </View>
+                <Text style={styles.storyLabel}>Nearby</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.storyItem}
+                onPress={() => goTo('search')}
+              >
+                <View style={styles.storyCircle}>
+                  <Text style={styles.storyIcon}>🌆</Text>
+                </View>
+                <Text style={styles.storyLabel}>By City</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.storyItem}
+                onPress={() => goTo('profile')}
+              >
+                <View style={styles.storyCircle}>
+                  <Text style={styles.storyIcon}>👤</Text>
+                </View>
+                <Text style={styles.storyLabel}>My Profile</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.feedCard}>
+              <View style={styles.feedHeader}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>
+                    {(profileName || 'U').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.feedUserInfo}>
+                  <Text style={styles.feedUserName}>
+                    {profileName || 'Your Profile'}
+                  </Text>
+                  <Text style={styles.feedLocation}>
+                    {profileCity || 'Your City'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.feedBanner}>
+                <Text style={styles.feedBannerTitle}>Welcome to ApnaWorld</Text>
+                <Text style={styles.feedBannerText}>
+                  Meet new people, discover nearby profiles and explore
+                  different cities.
+                </Text>
+              </View>
+
+              <Text style={styles.feedCaption}>
+                Start discovering people around you.
+              </Text>
+
+              <View style={styles.feedActions}>
+                <TouchableOpacity onPress={() => goTo('nearby')}>
+                  <Text style={styles.feedActionText}>📍 Nearby People</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => goTo('search')}>
+                  <Text style={styles.feedActionText}>🔎 Explore Cities</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.infoCard}>
+              <Text style={styles.infoCardTitle}>Your Privacy Matters</Text>
+              <Text style={styles.infoCardText}>
+                You control whether your profile appears in City Search
+                or Nearby Search. You can change these settings in your profile.
+              </Text>
+              <TouchableOpacity
+                style={styles.outlineButton}
+                onPress={() => goTo('profile')}
+              >
+                <Text style={styles.outlineButtonText}>Profile Settings</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {screen === 'nearby' && (
+          <View>
+            <Text style={styles.pageTitle}>Nearby People</Text>
+            <Text style={styles.subText}>
+              Discover people within 100 KM of your current location.
+            </Text>
+
+            <View style={styles.infoCard}>
+              <Text style={styles.infoCardTitle}>Find People Near You</Text>
+              <Text style={styles.infoCardText}>
+                Only profiles with Nearby Visibility turned ON will appear.
+              </Text>
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={searchNearby}
+                disabled={busy}
+              >
+                <Text style={styles.primaryButtonText}>
+                  {busy ? 'Searching...' : 'Search Nearby People'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {screen === 'search' && (
+          <View>
+            <Text style={styles.pageTitle}>Explore Cities</Text>
+            <Text style={styles.subText}>
+              Search for people who have enabled City Visibility.
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Enter city name"
+              placeholderTextColor="#888"
+              value={searchCityName}
+              onChangeText={setSearchCityName}
+            />
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={searchCity}
+              disabled={busy}
+            >
+              <Text style={styles.primaryButtonText}>
+                {busy ? 'Searching...' : 'Search City'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {screen === 'profile' && (
+          <View>
+            <Text style={styles.pageTitle}>My Profile</Text>
+
+            <View style={styles.profileHeader}>
+              <View style={styles.profileAvatar}>
+                <Text style={styles.profileAvatarText}>
+                  {(profileName || 'U').charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <Text style={styles.profileDisplayName}>
+                {profileName || 'Your Name'}
+              </Text>
+              <Text style={styles.profileDisplayCity}>
+                {profileCity || 'Your City'}
+              </Text>
+            </View>
+
+            <Text style={styles.fieldLabel}>Full Name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Your Name"
+              placeholderTextColor="#888"
+              value={profileName}
+              onChangeText={setProfileName}
+            />
+
+            <Text style={styles.fieldLabel}>City</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Your City"
+              placeholderTextColor="#888"
+              value={profileCity}
+              onChangeText={setProfileCity}
+            />
+
+            <Text style={styles.sectionTitle}>Privacy Settings</Text>
+
+            <TouchableOpacity
+              style={styles.toggle}
+              onPress={() => setCityVisible(!cityVisible)}
+            >
+              <View>
+                <Text style={styles.toggleTitle}>City Visibility</Text>
+                <Text style={styles.toggleDescription}>
+                  Allow people to find you by city.
+                </Text>
+              </View>
+              <Text style={[
+                styles.toggleStatus,
+                cityVisible ? styles.statusOn : styles.statusOff
+              ]}>
+                {cityVisible ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.toggle}
+              onPress={() => setNearbyVisible(!nearbyVisible)}
+            >
+              <View>
+                <Text style={styles.toggleTitle}>Nearby Visibility</Text>
+                <Text style={styles.toggleDescription}>
+                  Allow people nearby to discover your profile.
+                </Text>
+              </View>
+              <Text style={[
+                styles.toggleStatus,
+                nearbyVisible ? styles.statusOn : styles.statusOff
+              ]}>
+                {nearbyVisible ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={saveProfile}
+              disabled={busy}
+            >
+              <Text style={styles.primaryButtonText}>
+                {busy ? 'Saving...' : 'Save Profile'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {people.map(person => (
+          <View style={styles.personCard} key={person.id}>
+            <View style={styles.personAvatar}>
+              <Text style={styles.personAvatarText}>
+                {(person.name || 'U').charAt(0).toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.personDetails}>
+              <Text style={styles.personName}>{person.name}</Text>
+              <Text style={styles.personCity}>{person.city}</Text>
+              {typeof person.distance === 'number' && (
+                <Text style={styles.personDistance}>
+                  {person.distance.toFixed(1)} KM away
+                </Text>
+              )}
+            </View>
+          </View>
+        ))}
+
+        {people.length > 0 && (
+          <Text style={styles.resultCount}>
+            {people.length} people found
+          </Text>
+        )}
+      </ScrollView>
+
+      <View style={styles.bottomNav}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => goTo('home')}
+        >
+          <Text style={styles.navIcon}>⌂</Text>
+          <Text style={[styles.navLabel, screen === 'home' && styles.navActive]}>
+            Home
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => goTo('nearby')}
+        >
+          <Text style={styles.navIcon}>◎</Text>
+          <Text style={[styles.navLabel, screen === 'nearby' && styles.navActive]}>
+            Nearby
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => goTo('search')}
+        >
+          <Text style={styles.navIcon}>⌕</Text>
+          <Text style={[styles.navLabel, screen === 'search' && styles.navActive]}>
+            Search
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => goTo('profile')}
+        >
+          <Text style={styles.navIcon}>◉</Text>
+          <Text style={[styles.navLabel, screen === 'profile' && styles.navActive]}>
+            Profile
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    padding: 22,
-    paddingTop: 55,
-    backgroundColor: '#f4f7fb'
+  app: {
+    flex: 1,
+    backgroundColor: '#ffffff'
   },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center'
   },
+  loadingText: {
+    marginTop: 12,
+    color: '#555'
+  },
+  authScreen: {
+    flex: 1,
+    backgroundColor: '#f7f8fc'
+  },
+  authContainer: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 25
+  },
   logo: {
-    fontSize: 30,
+    fontSize: 38,
     fontWeight: 'bold',
-    color: '#1769aa',
+    color: '#405de6',
     textAlign: 'center',
-    marginBottom: 15
+    marginBottom: 8
   },
-  heading: {
-    fontSize: 23,
+  authSubtitle: {
+    fontSize: 15,
+    color: '#777',
+    textAlign: 'center',
+    marginBottom: 40
+  },
+  authHeading: {
+    fontSize: 25,
     fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 22,
-    color: '#222'
-  },
-  welcome: {
-    fontSize: 19,
-    textAlign: 'center',
+    color: '#222',
     marginBottom: 20
   },
   input: {
-    backgroundColor: 'white',
+    backgroundColor: '#f7f8fa',
     borderWidth: 1,
-    borderColor: '#d5dce5',
-    padding: 14,
-    borderRadius: 9,
-    marginBottom: 13,
-    fontSize: 16
-  },
-  button: {
-    backgroundColor: '#1769aa',
+    borderColor: '#e1e4e8',
     padding: 15,
-    borderRadius: 9,
-    marginTop: 10,
-    marginBottom: 10
+    borderRadius: 10,
+    marginBottom: 14,
+    fontSize: 16,
+    color: '#222'
   },
-  button2: {
-    backgroundColor: '#444',
-    padding: 15,
-    borderRadius: 9,
-    marginTop: 10,
-    marginBottom: 10
+  primaryButton: {
+    backgroundColor: '#405de6',
+    padding: 16,
+    borderRadius: 10,
+    marginTop: 8,
+    marginBottom: 12
   },
-  buttonText: {
-    color: 'white',
+  primaryButtonText: {
+    color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center'
   },
-  toggle: {
-    backgroundColor: '#e2edfa',
-    padding: 15,
-    borderRadius: 9,
-    marginBottom: 12
+  switchAuth: {
+    padding: 12,
+    alignItems: 'center'
   },
-  toggleText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#174e7b'
-  },
-  info: {
+  switchAuthText: {
+    color: '#405de6',
     fontSize: 15,
-    color: '#555',
-    marginBottom: 8
+    fontWeight: '600'
   },
-  personCard: {
-    backgroundColor: 'white',
-    borderRadius: 10,
+  topBar: {
+    height: 58,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eeeeee',
+    backgroundColor: '#fff'
+  },
+  logoSmall: {
+    fontSize: 25,
+    fontWeight: 'bold',
+    color: '#405de6'
+  },
+  logoutText: {
+    color: '#405de6',
+    fontSize: 14,
+    fontWeight: '600'
+  },
+  content: {
+    flex: 1,
+    backgroundColor: '#fff'
+  },
+  contentContainer: {
     padding: 16,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: '#e0e5eb'
+    paddingBottom: 30
   },
-  personName: {
+  pageTitle: {
+    fontSize: 25,
+    fontWeight: 'bold',
+    color: '#222',
+    marginBottom: 10
+  },
+  welcomeText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5
+  },
+  subText: {
+    fontSize: 14,
+    color: '#777',
+    lineHeight: 21,
+    marginBottom: 20
+  },
+  sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 5
+    color: '#222',
+    marginTop: 12,
+    marginBottom: 14
+  },
+  storyRow: {
+    flexDirection: 'row',
+    marginBottom: 22
+  },
+  storyItem: {
+    alignItems: 'center',
+    marginRight: 23
+  },
+  storyCircle: {
+    width: 65,
+    height: 65,
+    borderRadius: 33,
+    borderWidth: 2,
+    borderColor: '#405de6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f0f2ff'
+  },
+  storyIcon: {
+    fontSize: 27
+  },
+  storyLabel: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#444'
+  },
+  feedCard: {
+    borderWidth: 1,
+    borderColor: '#eeeeee',
+    borderRadius: 13,
+    overflow: 'hidden',
+    marginBottom: 18,
+    backgroundColor: '#fff'
+  },
+  feedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 13
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#405de6',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  avatarText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 19
+  },
+  feedUserInfo: {
+    marginLeft: 11
+  },
+  feedUserName: {
+    fontWeight: 'bold',
+    color: '#222',
+    fontSize: 14
+  },
+  feedLocation: {
+    color: '#888',
+    fontSize: 12,
+    marginTop: 3
+  },
+  feedBanner: {
+    minHeight: 190,
+    backgroundColor: '#e9edff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 25
+  },
+  feedBannerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#3348b8',
+    textAlign: 'center',
+    marginBottom: 12
+  },
+  feedBannerText: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: '#46527e',
+    textAlign: 'center'
+  },
+  feedCaption: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    color: '#333',
+    fontSize: 14
+  },
+  feedActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    padding: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    marginTop: 12
+  },
+  feedActionText: {
+    color: '#405de6',
+    fontSize: 13,
+    fontWeight: '600'
+  },
+  infoCard: {
+    backgroundColor: '#f5f6ff',
+    borderRadius: 13,
+    padding: 18,
+    marginBottom: 18
+  },
+  infoCardTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#273b9b',
+    marginBottom: 8
+  },
+  infoCardText: {
+    color: '#555',
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 12
+  },
+  outlineButton: {
+    borderWidth: 1,
+    borderColor: '#405de6',
+    padding: 12,
+    borderRadius: 9,
+    alignItems: 'center'
+  },
+  outlineButtonText: {
+    color: '#405de6',
+    fontWeight: 'bold'
+  },
+  profileHeader: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    marginBottom: 15
+  },
+  profileAvatar: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: '#405de6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10
+  },
+  profileAvatarText: {
+    fontSize: 38,
+    color: '#fff',
+    fontWeight: 'bold'
+  },
+  profileDisplayName: {
+    fontSize: 21,
+    fontWeight: 'bold',
+    color: '#222'
+  },
+  profileDisplayCity: {
+    fontSize: 14,
+    color: '#777',
+    marginTop: 4
+  },
+  fieldLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#444',
+    marginBottom: 7
+  },
+  toggle: {
+    backgroundColor: '#f7f8fc',
+    borderWidth: 1,
+    borderColor: '#e7e9f0',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  toggleTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#333'
+  },
+  toggleDescription: {
+    fontSize: 12,
+    color: '#777',
+    marginTop: 4,
+    maxWidth: 220
+  },
+  toggleStatus: {
+    fontWeight: 'bold',
+    fontSize: 14
+  },
+  statusOn: {
+    color: '#159447'
+  },
+  statusOff: {
+    color: '#999'
+  },
+  personCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#eee',
+    borderRadius: 12,
+    marginTop: 12
+  },
+  personAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#e9edff',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  personAvatarText: {
+    fontSize: 21,
+    fontWeight: 'bold',
+    color: '#405de6'
+  },
+  personDetails: {
+    marginLeft: 12,
+    flex: 1
+  },
+  personName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#222'
+  },
+  personCity: {
+    fontSize: 13,
+    color: '#777',
+    marginTop: 3
+  },
+  personDistance: {
+    fontSize: 12,
+    color: '#405de6',
+    marginTop: 4
+  },
+  resultCount: {
+    textAlign: 'center',
+    marginTop: 15,
+    color: '#777'
+  },
+  bottomNav: {
+    height: 65,
+    borderTopWidth: 1,
+    borderTopColor: '#e8e8e8',
+    backgroundColor: '#fff',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center'
+  },
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  navIcon: {
+    fontSize: 25,
+    color: '#555'
+  },
+  navLabel: {
+    fontSize: 11,
+    color: '#777',
+    marginTop: 2
+  },
+  navActive: {
+    color: '#405de6',
+    fontWeight: 'bold'
   }
 });
