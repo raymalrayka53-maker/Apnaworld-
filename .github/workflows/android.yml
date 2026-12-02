@@ -28,15 +28,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Build Android APK
+      - name: Prepare Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build APK
         run: |
-          npx expo prebuild --platform android
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ApnaWorld-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/debug/*.apk
