@@ -1,19 +1,11 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  Alert,
-  ScrollView
+  View, Text, TextInput, TouchableOpacity,
+  StyleSheet, ScrollView, ActivityIndicator, Alert
 } from 'react-native';
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
-
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -23,7 +15,6 @@ import {
   signOut
 } from 'firebase/auth';
 
-// FIREBASE CONFIGURATION
 const firebaseConfig = {
   apiKey: "AIzaSyDyPYItX74q8asl1mCmcfaVsGeJIxBCkqk",
   authDomain: "apnaworld-383a5.firebaseapp.com",
@@ -33,460 +24,272 @@ const firebaseConfig = {
   appId: "1:15865577926:web:440cdc647122b7d3d432c7"
 };
 
-const firebaseApp = getApps().length
-  ? getApp()
-  : initializeApp(firebaseConfig);
-
-const auth = getAuth(firebaseApp);
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const auth = getAuth(app);
 
 export default function App() {
-  const [screen, setScreen] = useState('home');
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [register, setRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState('Home');
+  const [city, setCity] = useState('');
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, currentUser => {
       setUser(currentUser);
+      setLoading(false);
     });
-
     return unsubscribe;
   }, []);
 
-  const handleSubmit = async () => {
-    if (screen === 'register' && !name.trim()) {
-      Alert.alert('Error', 'Please enter your name.');
-      return;
-    }
-
+  const handleAuth = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields.');
+      Alert.alert('Please enter email and password');
       return;
     }
-
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters.');
-      return;
-    }
-
-    setLoading(true);
 
     try {
-      if (screen === 'register') {
+      if (register) {
+        if (!name.trim()) {
+          Alert.alert('Please enter your full name');
+          return;
+        }
         const result = await createUserWithEmailAndPassword(
-          auth,
-          email.trim(),
-          password
+          auth, email.trim(), password
         );
-
-        await updateProfile(result.user, {
-          displayName: name.trim()
-        });
-
+        await updateProfile(result.user, { displayName: name.trim() });
         setUser(result.user);
-        Alert.alert('Success', 'Welcome to ApnaWorld!');
       } else {
-        const result = await signInWithEmailAndPassword(
-          auth,
-          email.trim(),
-          password
-        );
-
-        setUser(result.user);
-        Alert.alert('Success', 'Login successful!');
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       }
-
-      setName('');
-      setEmail('');
-      setPassword('');
-      setScreen('home');
-
     } catch (error) {
-      let message = error.message;
-
-      if (error.code === 'auth/email-already-in-use') {
-        message = 'This email is already registered.';
-      } else if (error.code === 'auth/invalid-email') {
-        message = 'Please enter a valid email address.';
-      } else if (error.code === 'auth/weak-password') {
-        message = 'Please use a stronger password.';
-      } else if (
-        error.code === 'auth/invalid-credential' ||
-        error.code === 'auth/wrong-password' ||
-        error.code === 'auth/user-not-found'
-      ) {
-        message = 'Incorrect email or password.';
-      }
-
-      Alert.alert('Account Error', message);
-    } finally {
-      setLoading(false);
+      Alert.alert('ApnaWorld', error.message);
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      setUser(null);
-      setScreen('home');
-      Alert.alert('ApnaWorld', 'You have logged out.');
-    } catch (error) {
-      Alert.alert('Error', error.message);
-    }
-  };
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#1769e0" />
+        <Text>Loading ApnaWorld...</Text>
+      </View>
+    );
+  }
+
+  if (!user) {
+    return (
+      <ScrollView contentContainerStyle={styles.authPage}>
+        <Text style={styles.logo}>ApnaWorld</Text>
+        <Text style={styles.tagline}>Connect with people across India</Text>
+
+        {register && (
+          <TextInput
+            style={styles.input}
+            placeholder="Full Name"
+            value={name}
+            onChangeText={setName}
+          />
+        )}
+
+        <TextInput
+          style={styles.input}
+          placeholder="Email Address"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
+
+        <TouchableOpacity style={styles.primaryButton} onPress={handleAuth}>
+          <Text style={styles.buttonText}>
+            {register ? 'Create Account' : 'Login'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => setRegister(!register)}>
+          <Text style={styles.switchText}>
+            {register
+              ? 'Already have an account? Login'
+              : 'New here? Create Account'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar
-        backgroundColor="#FFFFFF"
-        barStyle="dark-content"
-      />
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.headerLogo}>ApnaWorld</Text>
+        <Text style={styles.headerSmall}>Connect • Discover • Share</Text>
+      </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.header}>
-          <View style={styles.logoBox}>
-            <Text style={styles.logoA}>A</Text>
-            <View style={styles.peopleRow}>
-              <View style={styles.personOne} />
-              <View style={styles.personTwo} />
-              <View style={styles.personThree} />
-            </View>
-          </View>
-
-          <Text style={styles.brand}>
-            Apna<Text style={styles.brandPink}>World</Text>
-          </Text>
-        </View>
-
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>
-            Welcome to your world
-          </Text>
-
-          <Text style={styles.heroDescription}>
-            Discover people nearby, connect with friends
-            and explore new cities across India.
-          </Text>
-        </View>
-
-        {user ? (
-          <View style={styles.card}>
-            <Text style={styles.heading}>
-              Welcome to ApnaWorld!
+      <ScrollView style={styles.content}>
+        {tab === 'Home' && (
+          <View>
+            <Text style={styles.welcome}>
+              Welcome, {user.displayName || 'Friend'}!
             </Text>
-
-            <Text style={styles.description}>
-              Hello, {user.displayName || 'User'}!
-            </Text>
-
-            <Text style={styles.userEmail}>
-              {user.email}
-            </Text>
-
-            <Text style={styles.description}>
-              Your account is successfully connected.
+            <Text style={styles.subtitle}>
+              Discover people from across India.
             </Text>
 
             <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={() => Alert.alert(
-                'ApnaWorld',
-                'Your profile features are coming soon!'
-              )}
+              style={styles.featureCard}
+              onPress={() => setTab('Nearby')}
             >
-              <Text style={styles.primaryButtonText}>
-                My Account
-              </Text>
+              <Text style={styles.featureTitle}>📍 Nearby People</Text>
+              <Text>Discover people around your location</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={handleLogout}
+              style={styles.featureCard}
+              onPress={() => setTab('City')}
             >
-              <Text style={styles.secondaryButtonText}>
-                Log Out
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : screen === 'home' ? (
-          <View style={styles.card}>
-            <Text style={styles.heading}>
-              Connect. Discover. Belong.
-            </Text>
-
-            <Text style={styles.description}>
-              Your world is full of people waiting to connect.
-              Start discovering today!
-            </Text>
-
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={() => setScreen('register')}
-            >
-              <Text style={styles.primaryButtonText}>
-                Create Account
-              </Text>
+              <Text style={styles.featureTitle}>🏙️ Search by City</Text>
+              <Text>Find people in any Indian city</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => setScreen('login')}
+              style={styles.featureCard}
+              onPress={() => setTab('Profile')}
             >
-              <Text style={styles.secondaryButtonText}>
-                Already have an account? Log In
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={styles.card}>
-            <Text style={styles.heading}>
-              {screen === 'register'
-                ? 'Create Your Account'
-                : 'Welcome Back'}
-            </Text>
-
-            {screen === 'register' && (
-              <TextInput
-                style={styles.input}
-                placeholder="Full Name"
-                placeholderTextColor="#999999"
-                value={name}
-                onChangeText={setName}
-              />
-            )}
-
-            <TextInput
-              style={styles.input}
-              placeholder="Email Address"
-              placeholderTextColor="#999999"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor="#999999"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
-
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={handleSubmit}
-              disabled={loading}
-            >
-              <Text style={styles.primaryButtonText}>
-                {loading
-                  ? 'Please wait...'
-                  : screen === 'register'
-                    ? 'Create Account'
-                    : 'Log In'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => setScreen('home')}
-            >
-              <Text style={styles.secondaryButtonText}>
-                Back to Home
-              </Text>
+              <Text style={styles.featureTitle}>👤 My Profile</Text>
+              <Text>View your account details</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            Made with love in India
-          </Text>
+        {tab === 'Nearby' && (
+          <View>
+            <Text style={styles.pageTitle}>Nearby People</Text>
+            <Text style={styles.subtitle}>
+              Discover people near your location.
+            </Text>
+            <View style={styles.emptyCard}>
+              <Text style={styles.featureTitle}>People will appear here</Text>
+              <Text>
+                Location permission and user database connection are needed
+                to show nearby people.
+              </Text>
+            </View>
+          </View>
+        )}
 
-          <Text style={styles.footerSmall}>
-            A World of People. Just for You.
-          </Text>
+        {tab === 'City' && (
+          <View>
+            <Text style={styles.pageTitle}>Search by City</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter city name"
+              value={city}
+              onChangeText={setCity}
+            />
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={() => Alert.alert(
+                'City Search',
+                'City search will work after connecting the user database.'
+              )}
+            >
+              <Text style={styles.buttonText}>Search</Text>
+            </TouchableOpacity>
+            <Text style={styles.subtitle}>
+              Find people from cities across India.
+            </Text>
+          </View>
+        )}
 
-          <Text style={styles.footerSmall}>
-            For adults 18+
-          </Text>
-        </View>
+        {tab === 'Profile' && (
+          <View>
+            <Text style={styles.pageTitle}>My Profile</Text>
+            <View style={styles.emptyCard}>
+              <Text style={styles.featureTitle}>
+                {user.displayName || 'ApnaWorld User'}
+              </Text>
+              <Text>{user.email}</Text>
+              <Text style={styles.subtitle}>Account created successfully</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={() => signOut(auth)}
+            >
+              <Text style={styles.buttonText}>Logout</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
-    </SafeAreaView>
+
+      <View style={styles.bottomBar}>
+        {['Home', 'Nearby', 'City', 'Profile'].map(item => (
+          <TouchableOpacity
+            key={item}
+            style={styles.navItem}
+            onPress={() => setTab(item)}
+          >
+            <Text style={[styles.navText, tab === item && styles.activeNav]}>
+              {item}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: 22,
-    paddingTop: 25,
-    paddingBottom: 30,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 65,
-  },
-  logoBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    backgroundColor: '#F2E9FF',
-    borderWidth: 1,
-    borderColor: '#E5D2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-  logoA: {
-    color: '#7838D8',
-    fontSize: 27,
-    fontWeight: '900',
-    lineHeight: 29,
-  },
-  peopleRow: {
-    flexDirection: 'row',
-    position: 'absolute',
-    bottom: 5,
-    alignItems: 'center',
-  },
-  personOne: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#F04E9B',
-    marginHorizontal: 2,
-  },
-  personTwo: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#7838D8',
-    marginHorizontal: 2,
-  },
-  personThree: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#F04E9B',
-    marginHorizontal: 2,
-  },
-  brand: {
-    fontSize: 25,
-    fontWeight: '900',
-    color: '#25213A',
-    letterSpacing: -0.8,
-  },
-  brandPink: {
-    color: '#A34BE8',
-  },
-  hero: {
-    alignItems: 'center',
-    marginBottom: 35,
-  },
-  heroTitle: {
-    fontSize: 30,
-    fontWeight: '900',
-    color: '#25213A',
-    textAlign: 'center',
-  },
-  heroDescription: {
-    fontSize: 15,
-    lineHeight: 24,
-    color: '#777386',
-    textAlign: 'center',
-    marginTop: 13,
-    paddingHorizontal: 5,
-  },
-  card: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#EEEAF5',
-    padding: 22,
-    elevation: 4,
-    shadowColor: '#7A55A5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-  },
-  heading: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: '#29243B',
-    textAlign: 'center',
-    marginBottom: 15,
-  },
-  description: {
-    fontSize: 14,
-    color: '#777386',
-    textAlign: 'center',
-    lineHeight: 23,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: '#7838D8',
-    textAlign: 'center',
-    marginVertical: 12,
-  },
+  container: { flex: 1, backgroundColor: '#f4f7fc' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  authPage: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  logo: { fontSize: 34, fontWeight: 'bold', color: '#1769e0', textAlign: 'center' },
+  tagline: { textAlign: 'center', color: '#666', marginBottom: 30 },
   input: {
-    backgroundColor: '#FAF9FC',
-    borderWidth: 1,
-    borderColor: '#E9E4F0',
-    borderRadius: 13,
-    padding: 16,
-    marginTop: 14,
-    color: '#25213A',
-    fontSize: 15,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd',
+    borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 16
   },
   primaryButton: {
-    backgroundColor: '#813CE0',
-    padding: 17,
-    borderRadius: 14,
-    marginTop: 25,
-    elevation: 3,
+    backgroundColor: '#1769e0', padding: 16,
+    borderRadius: 10, alignItems: 'center', marginVertical: 10
   },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '800',
+  buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  switchText: { textAlign: 'center', color: '#1769e0', marginTop: 18 },
+  header: { backgroundColor: '#1769e0', padding: 20, paddingTop: 48 },
+  headerLogo: { color: '#fff', fontSize: 26, fontWeight: 'bold' },
+  headerSmall: { color: '#e5edff', marginTop: 4 },
+  content: { flex: 1, padding: 18 },
+  welcome: { fontSize: 25, fontWeight: 'bold', marginTop: 10 },
+  subtitle: { color: '#666', marginTop: 10, marginBottom: 18 },
+  pageTitle: { fontSize: 25, fontWeight: 'bold', marginBottom: 16 },
+  featureCard: {
+    backgroundColor: '#fff', padding: 20, borderRadius: 14,
+    marginBottom: 15, elevation: 2
   },
-  secondaryButton: {
-    padding: 15,
-    borderRadius: 14,
-    marginTop: 10,
+  featureTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
+  emptyCard: {
+    backgroundColor: '#fff', padding: 22,
+    borderRadius: 14, marginTop: 12
   },
-  secondaryButtonText: {
-    color: '#7838D8',
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '600',
+  logoutButton: {
+    backgroundColor: '#d93636', padding: 15,
+    borderRadius: 10, alignItems: 'center', marginTop: 20
   },
-  footer: {
-    alignItems: 'center',
-    marginTop: 55,
+  bottomBar: {
+    flexDirection: 'row', backgroundColor: '#fff',
+    justifyContent: 'space-around', paddingVertical: 16,
+    borderTopWidth: 1, borderTopColor: '#ddd'
   },
-  footerText: {
-    color: '#6D6480',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  footerSmall: {
-    color: '#A19AAA',
-    fontSize: 12,
-    marginTop: 8,
-  },
+  navItem: { paddingHorizontal: 5 },
+  navText: { color: '#666', fontWeight: '600' },
+  activeNav: { color: '#1769e0', fontWeight: 'bold' }
 });
