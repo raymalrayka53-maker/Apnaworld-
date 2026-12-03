@@ -1,12 +1,9 @@
-
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, ScrollView,
-  StyleSheet, Alert, ActivityIndicator, SafeAreaView,
-  Image, Share, FlatList, Dimensions, Modal,
-  StatusBar, KeyboardAvoidingView, Platform
+  View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
+  Alert, ActivityIndicator, SafeAreaView, Image, Share, FlatList,
+  Dimensions, Modal, StatusBar, KeyboardAvoidingView, Platform
 } from "react-native";
-
 import * as ImagePicker from "expo-image-picker";
 import { VideoView, useVideoPlayer } from "expo-video";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,16 +14,11 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut, onAuthStateChanged
 } from "firebase/auth";
-
 import {
-  getFirestore, collection, doc, setDoc, getDoc, getDocs,
-  addDoc, updateDoc, onSnapshot, query, orderBy,
+  getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc,
+  updateDoc, deleteDoc, onSnapshot, query, orderBy, where, limit,
   serverTimestamp, arrayUnion, arrayRemove, increment
 } from "firebase/firestore";
-
-import {
-  getStorage, ref, uploadBytes, getDownloadURL
-} from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDyPYItX74q8asl1mCmcfaVsGeJIxBCkqk",
@@ -38,137 +30,84 @@ const firebaseConfig = {
   measurementId: "G-52W353WQYS"
 };
 
-const app = getApps().length
-  ? getApps()[0]
-  : initializeApp(firebaseConfig);
+const CLOUDINARY_CLOUD_NAME = "a6hmrkzx";
+const CLOUDINARY_UPLOAD_PRESET = "apnaworld_upload";
+
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 
 let auth;
-
 try {
   auth = initializeAuth(app, {
     persistence: getReactNativePersistence(AsyncStorage)
   });
-} catch {
+} catch (error) {
   auth = getAuth(app);
 }
 
 const db = getFirestore(app);
-const storage = getStorage(app);
+const { height: H, width: W } = Dimensions.get("window");
 
-const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } =
-  Dimensions.get("window");
-
-const COLORS = {
-  primary: "#6750A4",
-  dark: "#17131D",
+const C = {
+  blue: "#1877F2",
+  orange: "#F28C28",
+  ink: "#17202A",
   white: "#FFFFFF",
-  background: "#F7F5FA",
-  grey: "#88818F",
-  border: "#E6E0EC",
-  red: "#F44336"
+  bg: "#F7F9FC",
+  grey: "#667085",
+  line: "#E4E7EC",
+  red: "#D92D20",
+  pale: "#EAF2FF"
 };
 
-function Btn({ title, onPress, secondary = false }) {
+const clean = value => (value || "").toString().trim();
+const errorText = error => error?.message || "Something went wrong. Please try again.";
+const chatIdFor = (a, b) => [a, b].sort().join("_");
+
+function Button({ title, onPress, secondary, disabled }) {
   return (
     <TouchableOpacity
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.button, secondary && styles.secondaryButton]}
+      style={[
+        s.button,
+        secondary && s.buttonSecondary,
+        disabled && { opacity: 0.55 }
+      ]}
     >
-      <Text style={[
-        styles.buttonText,
-        secondary && { color: COLORS.primary }
-      ]}>{title}</Text>
+      <Text style={[s.buttonText, secondary && { color: C.blue }]}>
+        {title}
+      </Text>
     </TouchableOpacity>
   );
 }
 
-function Input({ value, onChangeText, placeholder, secureTextEntry }) {
+function Field({ value, onChangeText, placeholder, secureTextEntry, multiline }) {
   return (
     <TextInput
-      style={styles.input}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
-      placeholderTextColor="#999"
+      placeholderTextColor="#98A2B3"
       secureTextEntry={secureTextEntry}
       autoCapitalize="none"
+      multiline={multiline}
+      style={[s.input, multiline && s.multiline]}
     />
   );
 }
 
-// TikTok style video player
-function ClipPlayer({ item, active, onLike, onComment, onShare, onSave, liked, saved, onFollow, isFollowing }) {
-  const player = useVideoPlayer(item.mediaUrl, p => {
-    p.loop = true;
-    p.muted = false;
+function VideoItem({ url, style, controls = false }) {
+  const player = useVideoPlayer(url, playerInstance => {
+    playerInstance.loop = true;
   });
 
-  useEffect(() => {
-    if (active) {
-      player.play();
-    } else {
-      player.pause();
-    }
-  }, [active, player]);
-
   return (
-    <View style={styles.clipPage}>
-      <VideoView
-        player={player}
-        style={styles.fullVideo}
-        contentFit="cover"
-        nativeControls={false}
-      />
-
-      <View style={styles.clipTop}>
-        <Text style={styles.clipBrand}>ApnaClips</Text>
-        <Text style={styles.clipFeed}>For You</Text>
-      </View>
-
-      <View style={styles.clipRight}>
-        <TouchableOpacity onPress={() => onLike(item)}>
-          <Text style={styles.clipIcon}>{liked ? "❤️" : "🤍"}</Text>
-          <Text style={styles.clipCount}>{(item.likes || []).length}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => onComment(item)}>
-          <Text style={styles.clipIcon}>💬</Text>
-          <Text style={styles.clipCount}>{(item.comments || []).length}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => onShare(item)}>
-          <Text style={styles.clipIcon}>↗️</Text>
-          <Text style={styles.clipCount}>Share</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => onSave(item)}>
-          <Text style={styles.clipIcon}>{saved ? "🔖" : "📑"}</Text>
-          <Text style={styles.clipCount}>Save</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => onFollow(item)}>
-          <Text style={styles.clipIcon}>➕</Text>
-          <Text style={styles.clipCount}>
-            {isFollowing ? "Joined" : "Join"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.clipBottom}>
-        <Text style={styles.clipUser}>
-          @{item.userName || "ApnaWorld User"}
-        </Text>
-        {item.caption ? (
-          <Text style={styles.clipCaption}>{item.caption}</Text>
-        ) : null}
-        <Text style={styles.clipSound}>
-          🎵 {item.soundName || "Original Sound"}
-        </Text>
-        <Text style={styles.clipViews}>
-          ▶ {item.views || 0} views
-        </Text>
-      </View>
-    </View>
+    <VideoView
+      player={player}
+      style={style}
+      contentFit="cover"
+      nativeControls={controls}
+    />
   );
 }
 
@@ -177,47 +116,87 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-
   const [screen, setScreen] = useState("Home");
-  const [clipTab, setClipTab] = useState("For You");
+  const [authMode, setAuthMode] = useState("login");
 
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [clips, setClips] = useState([]);
-  const [notifications, setNotifications] = useState([]);
   const [people, setPeople] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [followingIds, setFollowingIds] = useState([]);
+  const [blockedIds, setBlockedIds] = useState([]);
+  const [chatList, setChatList] = useState([]);
   const [messages, setMessages] = useState([]);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [city, setCity] = useState("");
-  const [caption, setCaption] = useState("");
+  const [bio, setBio] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [caption, setCaption] = useState("");
+  const [hashtags, setHashtags] = useState("");
+  const [soundName, setSoundName] = useState("");
   const [chatText, setChatText] = useState("");
   const [commentText, setCommentText] = useState("");
-  const [soundName, setSoundName] = useState("");
-  const [hashtags, setHashtags] = useState("");
 
   const [selectedMedia, setSelectedMedia] = useState(null);
   const [contentType, setContentType] = useState("post");
-  const [activeClip, setActiveClip] = useState(0);
-  const [chatUser, setChatUser] = useState(null);
   const [commentItem, setCommentItem] = useState(null);
+  const [chatUser, setChatUser] = useState(null);
   const [privacy, setPrivacy] = useState(true);
-  const [followingFeed, setFollowingFeed] = useState(false);
+  const [clipTab, setClipTab] = useState("For You");
+  const [activeClip, setActiveClip] = useState(0);
 
-  const viewedClips = useRef(new Set());
+  const viewed = useRef(new Set());
+
+  async function loadProfile(uid) {
+    const snap = await getDoc(doc(db, "users", uid));
+    let data;
+
+    if (snap.exists()) {
+      data = snap.data();
+    } else {
+      data = {
+        uid,
+        name: "",
+        email: auth.currentUser?.email || "",
+        city: "",
+        bio: "",
+        privateAccount: true,
+        createdAt: serverTimestamp()
+      };
+      await setDoc(doc(db, "users", uid), data);
+    }
+
+    setProfile(data);
+    setName(data.name || "");
+    setCity(data.city || "");
+    setBio(data.bio || "");
+    setPrivacy(data.privateAccount !== false);
+
+    await setDoc(doc(db, "publicProfiles", uid), {
+      uid,
+      name: data.name || "",
+      city: data.city || "",
+      bio: data.bio || "",
+      photoUrl: data.photoUrl || "",
+      privateAccount: data.privateAccount !== false,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  }
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async currentUser => {
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async current => {
+      setUser(current);
 
-      if (currentUser) {
+      if (current) {
         try {
-          await loadProfile(currentUser.uid);
-        } catch (e) {
-          Alert.alert("Profile error", e.message);
+          await loadProfile(current.uid);
+        } catch (error) {
+          Alert.alert("Profile error", errorText(error));
         }
       } else {
         setProfile(null);
@@ -226,81 +205,143 @@ export default function App() {
       setLoading(false);
     });
 
-    return unsub;
+    return unsubscribe;
   }, []);
-
-  async function loadProfile(uid) {
-    const snap = await getDoc(doc(db, "users", uid));
-
-    if (snap.exists()) {
-      setProfile(snap.data());
-      setName(snap.data().name || "");
-      setCity(snap.data().city || "");
-      setPrivacy(snap.data().privateAccount !== false);
-    } else {
-      const newProfile = {
-        uid,
-        name: "",
-        email: auth.currentUser?.email || "",
-        city: "",
-        bio: "",
-        followers: [],
-        following: [],
-        savedPosts: [],
-        privateAccount: true,
-        createdAt: serverTimestamp()
-      };
-
-      await setDoc(doc(db, "users", uid), newProfile);
-      setProfile(newProfile);
-    }
-  }
 
   useEffect(() => {
     if (!user) return;
 
-    const listeners = [];
+    const unsubscribers = [];
 
-    const subscriptions = [
-      ["posts", setPosts],
-      ["stories", setStories],
-      ["clips", setClips]
-    ];
-
-    subscriptions.forEach(([collectionName, setter]) => {
-      const q = query(
+    const addFeed = (collectionName, setter) => {
+      const feedQuery = query(
         collection(db, collectionName),
-        orderBy("createdAt", "desc")
+        orderBy("createdAt", "desc"),
+        limit(100)
       );
 
-      listeners.push(onSnapshot(q, snap => {
-        setter(snap.docs.map(d => ({
-          id: d.id,
-          ...d.data()
-        })));
-      }, e => console.log(collectionName, e.message)));
-    });
+      unsubscribers.push(
+        onSnapshot(feedQuery, snapshot => {
+          setter(snapshot.docs.map(item => ({
+            id: item.id,
+            ...item.data()
+          })));
+        }, error => console.log(collectionName, error.message))
+      );
+    };
 
-    const noticeQuery = query(
+    addFeed("posts", setPosts);
+    addFeed("stories", setStories);
+    addFeed("clips", setClips);
+
+    const notificationQuery = query(
       collection(db, "notifications", user.uid, "items"),
-      orderBy("createdAt", "desc")
+      orderBy("createdAt", "desc"),
+      limit(100)
     );
 
-    listeners.push(onSnapshot(noticeQuery, snap => {
-      setNotifications(snap.docs.map(d => ({
-        id: d.id,
-        ...d.data()
-      })));
-    }));
+    unsubscribers.push(
+      onSnapshot(notificationQuery, snapshot => {
+        setNotifications(snapshot.docs.map(item => ({
+          id: item.id,
+          ...item.data()
+        })));
+      })
+    );
 
-    return () => listeners.forEach(fn => fn());
+    const followQuery = query(
+      collection(db, "follows"),
+      where("followerUid", "==", user.uid)
+    );
+
+    unsubscribers.push(
+      onSnapshot(followQuery, snapshot => {
+        setFollowingIds(snapshot.docs.map(item => item.data().followingUid));
+      })
+    );
+
+    const blockCollection = collection(db, "blocks", user.uid, "users");
+
+    unsubscribers.push(
+      onSnapshot(blockCollection, snapshot => {
+        setBlockedIds(snapshot.docs.map(item => item.id));
+      })
+    );
+
+    const requestCollection = collection(
+      db, "followRequests", user.uid, "requests"
+    );
+
+    unsubscribers.push(
+      onSnapshot(requestCollection, snapshot => {
+        setRequests(snapshot.docs.map(item => ({
+          id: item.id,
+          ...item.data()
+        })));
+      })
+    );
+
+    const chatQuery = query(
+      collection(db, "chats"),
+      where("members", "array-contains", user.uid),
+      orderBy("updatedAt", "desc"),
+      limit(50)
+    );
+
+    unsubscribers.push(
+      onSnapshot(chatQuery, async snapshot => {
+        const rows = await Promise.all(snapshot.docs.map(async item => {
+          const data = item.data();
+          const otherUid = (data.members || []).find(id => id !== user.uid);
+          const otherProfile = otherUid
+            ? await getDoc(doc(db, "publicProfiles", otherUid))
+            : null;
+
+          return {
+            id: item.id,
+            ...data,
+            otherUid,
+            other: otherProfile?.exists()
+              ? otherProfile.data()
+              : { uid: otherUid, name: "User" }
+          };
+        }));
+
+        setChatList(rows);
+      }, error => console.log("Chats:", error.message))
+    );
+
+    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
   }, [user]);
 
+  useEffect(() => {
+    if (!user || !chatUser) {
+      setMessages([]);
+      return;
+    }
+
+    const id = chatIdFor(user.uid, chatUser.uid);
+    const messageQuery = query(
+      collection(db, "chats", id, "messages"),
+      orderBy("createdAt", "asc"),
+      limit(200)
+    );
+
+    return onSnapshot(
+      messageQuery,
+      snapshot => setMessages(snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }))),
+      error => Alert.alert("Chat error", errorText(error))
+    );
+  }, [user, chatUser]);
+
   async function register() {
-    if (!name.trim() || !email.trim() || password.length < 6) {
+    if (!clean(name) || !clean(email) || password.length < 6) {
       return Alert.alert(
-        "માહિતી",
-        "નામ, ઈમેઇલ અને ઓછામાં ઓછા 6 અક્ષરનો પાસવર્ડ લખો."
+        "Missing details",
+        "Enter your name, email and a password with at least 6 characters."
       );
     }
 
@@ -308,26 +349,34 @@ export default function App() {
       setBusy(true);
 
       const result = await createUserWithEmailAndPassword(
-        auth, email.trim(), password
+        auth, clean(email), password
       );
 
-      const newProfile = {
+      const data = {
         uid: result.user.uid,
-        name: name.trim(),
-        email: email.trim(),
-        city: city.trim(),
+        name: clean(name),
+        email: clean(email),
+        city: clean(city),
         bio: "",
-        followers: [],
-        following: [],
-        savedPosts: [],
         privateAccount: true,
         createdAt: serverTimestamp()
       };
 
-      await setDoc(doc(db, "users", result.user.uid), newProfile);
-      setProfile(newProfile);
-    } catch (e) {
-      Alert.alert("નોંધણીમાં ભૂલ", e.message);
+      await setDoc(doc(db, "users", result.user.uid), data);
+
+      await setDoc(doc(db, "publicProfiles", result.user.uid), {
+        uid: result.user.uid,
+        name: data.name,
+        city: data.city,
+        bio: "",
+        photoUrl: "",
+        privateAccount: true,
+        updatedAt: serverTimestamp()
+      });
+
+      setProfile(data);
+    } catch (error) {
+      Alert.alert("Registration error", errorText(error));
     } finally {
       setBusy(false);
     }
@@ -336,11 +385,9 @@ export default function App() {
   async function login() {
     try {
       setBusy(true);
-      await signInWithEmailAndPassword(
-        auth, email.trim(), password
-      );
-    } catch (e) {
-      Alert.alert("લોગિનમાં ભૂલ", e.message);
+      await signInWithEmailAndPassword(auth, clean(email), password);
+    } catch (error) {
+      Alert.alert("Login error", errorText(error));
     } finally {
       setBusy(false);
     }
@@ -359,86 +406,99 @@ export default function App() {
 
     if (!permission.granted) {
       return Alert.alert(
-        "પરવાનગી જરૂરી",
-        "ફોટો અને વીડિયો પસંદ કરવાની પરવાનગી આપો."
+        "Permission required",
+        "Allow photo and video access to select media."
       );
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images", "videos"],
-      allowsEditing: true,
-      quality: 0.8,
+      allowsEditing: type !== "clip",
+      quality: 0.85,
       videoMaxDuration: type === "clip" ? 180 : 90
     });
 
-    if (!result.canceled && result.assets?.length) {
+    if (!result.canceled && result.assets?.[0]) {
       setSelectedMedia(result.assets[0]);
       setScreen("Create");
     }
   }
 
-  async function uploadMedia(asset) {
-    if (!asset?.uri) return {};
-
-    const response = await fetch(asset.uri);
-    const blob = await response.blob();
+  async function uploadToCloudinary(asset) {
+    if (!asset?.uri) {
+      throw new Error("Please select a photo or video.");
+    }
 
     const isVideo = asset.type === "video";
-    const extension = isVideo ? "mp4" : "jpg";
+    const form = new FormData();
 
-    const path =
-      `uploads/${user.uid}/${Date.now()}.${extension}`;
+    form.append("file", {
+      uri: asset.uri,
+      name: asset.fileName ||
+        `apnaworld_${Date.now()}.${isVideo ? "mp4" : "jpg"}`,
+      type: asset.mimeType || (isVideo ? "video/mp4" : "image/jpeg")
+    });
 
-    const storageRef = ref(storage, path);
+    form.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
-    await uploadBytes(storageRef, blob);
+    const endpoint =
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
 
-    const url = await getDownloadURL(storageRef);
+    const response = await fetch(endpoint, {
+      method: "POST",
+      body: form
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.secure_url) {
+      throw new Error(
+        result.error?.message ||
+        "Cloudinary upload failed. Check the unsigned preset settings."
+      );
+    }
 
     return {
-      mediaUrl: url,
-      mediaType: isVideo ? "video" : "image"
+      mediaUrl: result.secure_url,
+      mediaType: result.resource_type === "video" ? "video" : "image"
     };
   }
 
   async function createContent() {
     if (!selectedMedia) {
-      return Alert.alert(
-        "મીડિયા પસંદ કરો",
-        "પહેલાં ફોટો અથવા વીડિયો પસંદ કરો."
-      );
+      return Alert.alert("Select media", "Choose a photo or video first.");
     }
 
-    if (contentType === "clip" &&
-        selectedMedia.type !== "video") {
-      return Alert.alert("ભૂલ", "ApnaClips માટે વીડિયો પસંદ કરો.");
+    if (contentType === "clip" && selectedMedia.type !== "video") {
+      return Alert.alert("Video required", "ApnaClips only accepts videos.");
     }
 
     try {
       setBusy(true);
 
-      const media = await uploadMedia(selectedMedia);
+      const media = await uploadToCloudinary(selectedMedia);
 
       const item = {
         uid: user.uid,
         userName: profile?.name || name || "User",
-        caption: caption.trim(),
+        caption: clean(caption),
         ...media,
         likes: [],
         comments: [],
         savedBy: [],
         views: 0,
-        soundName: soundName.trim() || "Original Sound",
-        hashtags: hashtags
-          .split(/[ ,]+/)
+        soundName: clean(soundName) || "Original Sound",
+        hashtags: hashtags.split(/[ ,]+/)
           .filter(Boolean)
-          .map(x => x.replace(/^#/, "")),
+          .map(tag => tag.replace(/^#/, "")),
         createdAt: serverTimestamp()
       };
 
-      const target =
-        contentType === "story" ? "stories" :
-        contentType === "clip" ? "clips" : "posts";
+      const target = contentType === "story"
+        ? "stories"
+        : contentType === "clip"
+          ? "clips"
+          : "posts";
 
       await addDoc(collection(db, target), item);
 
@@ -448,15 +508,26 @@ export default function App() {
       setSelectedMedia(null);
       setScreen(contentType === "clip" ? "ApnaClips" : "Home");
 
-      Alert.alert("સફળ", "તમારું કન્ટેન્ટ અપલોડ થયું.");
-    } catch (e) {
-      Alert.alert("અપલોડમાં ભૂલ", e.message);
+      Alert.alert("Published", "Your content is now on ApnaWorld.");
+    } catch (error) {
+      Alert.alert("Upload error", errorText(error));
     } finally {
       setBusy(false);
     }
   }
 
-  async function toggleLike(item, type = "clips") {
+  async function notify(uid, message) {
+    if (!uid || uid === user.uid) return;
+
+    await addDoc(collection(db, "notifications", uid, "items"), {
+      message,
+      from: user.uid,
+      createdAt: serverTimestamp(),
+      read: false
+    });
+  }
+
+  async function toggleLike(item, type) {
     try {
       const liked = (item.likes || []).includes(user.uid);
 
@@ -466,47 +537,51 @@ export default function App() {
           : arrayUnion(user.uid)
       });
 
-      if (!liked && item.uid !== user.uid) {
-        await addDoc(
-          collection(db, "notifications", item.uid, "items"),
-          {
-            message: `${profile?.name || "કોઈએ"} તમારો વીડિયો Like કર્યો.`,
-            from: user.uid,
-            createdAt: serverTimestamp()
-          }
+      if (!liked) {
+        await notify(
+          item.uid,
+          `${profile?.name || "Someone"} liked your ${type === "clips" ? "clip" : "post"}.`
         );
       }
-    } catch (e) {
-      Alert.alert("Like error", e.message);
+    } catch (error) {
+      Alert.alert("Like error", errorText(error));
     }
   }
 
+  function openComments(item, type) {
+    setCommentItem({ ...item, type });
+  }
+
   async function addComment() {
-    if (!commentText.trim() || !commentItem) return;
+    if (!clean(commentText) || !commentItem) return;
 
     try {
-      await updateDoc(
-        doc(db, commentItem.type, commentItem.id),
-        {
-          comments: arrayUnion({
-            uid: user.uid,
-            name: profile?.name || "User",
-            text: commentText.trim(),
-            createdAt: Date.now()
-          })
-        }
+      const comment = {
+        uid: user.uid,
+        name: profile?.name || "User",
+        text: clean(commentText),
+        createdAt: Date.now()
+      };
+
+      await updateDoc(doc(db, commentItem.type, commentItem.id), {
+        comments: arrayUnion(comment)
+      });
+
+      await notify(
+        commentItem.uid,
+        `${profile?.name || "Someone"} commented on your content.`
       );
 
       setCommentText("");
       setCommentItem(null);
-    } catch (e) {
-      Alert.alert("Comment error", e.message);
+    } catch (error) {
+      Alert.alert("Comment error", errorText(error));
     }
   }
 
-  async function toggleSave(item, type = "clips") {
+  async function toggleSave(item, type) {
     try {
-      const saved = (profile?.savedPosts || []).includes(item.id);
+      const saved = (item.savedBy || []).includes(user.uid);
 
       await updateDoc(doc(db, type, item.id), {
         savedBy: saved
@@ -521,914 +596,245 @@ export default function App() {
       });
 
       await loadProfile(user.uid);
-    } catch (e) {
-      Alert.alert("Save error", e.message);
+    } catch (error) {
+      Alert.alert("Save error", errorText(error));
     }
   }
 
   async function shareItem(item) {
     try {
       await Share.share({
-        message:
-          `જુઓ આ ApnaWorld વીડિયો!\n${item.caption || ""}\n${item.mediaUrl || ""}`
+        message: `See this on ApnaWorld: ${item.caption || ""}\n${item.mediaUrl || ""}`
       });
-    } catch (e) {
-      console.log(e);
+    } catch (error) {
+      console.log(error);
     }
   }
 
   async function followUser(person) {
-    if (!person.uid || person.uid === user.uid) return;
+    if (!person?.uid || person.uid === user.uid) return;
 
-    const following = profile?.following || [];
-    const isFollowing = following.includes(person.uid);
+    if (blockedIds.includes(person.uid)) {
+      return Alert.alert(
+        "Blocked",
+        "Unblock this account before following."
+      );
+    }
+
+    const edgeId = `${user.uid}_${person.uid}`;
 
     try {
-      await updateDoc(doc(db, "users", user.uid), {
-        following: isFollowing
-          ? arrayRemove(person.uid)
-          : arrayUnion(person.uid)
-      });
+      if (followingIds.includes(person.uid)) {
+        await deleteDoc(doc(db, "follows", edgeId));
+        await notify(
+          person.uid,
+          `${profile?.name || "Someone"} unfollowed you.`
+        );
+      } else if (person.privateAccount) {
+        await setDoc(
+          doc(db, "followRequests", person.uid, "requests", user.uid),
+          {
+            fromUid: user.uid,
+            fromName: profile?.name || "User",
+            createdAt: serverTimestamp()
+          }
+        );
 
-      await updateDoc(doc(db, "users", person.uid), {
-        followers: isFollowing
-          ? arrayRemove(user.uid)
-          : arrayUnion(user.uid)
-      });
+        await notify(
+          person.uid,
+          `${profile?.name || "Someone"} requested to follow you.`
+        );
 
-      await loadProfile(user.uid);
-    } catch (e) {
-      Alert.alert("Follow error", e.message);
+        Alert.alert("Request sent", "Your follow request has been sent.");
+      } else {
+        await setDoc(doc(db, "follows", edgeId), {
+          followerUid: user.uid,
+          followingUid: person.uid,
+          createdAt: serverTimestamp()
+        });
+
+        await notify(
+          person.uid,
+          `${profile?.name || "Someone"} started following you.`
+        );
+      }
+    } catch (error) {
+      Alert.alert("Follow error", errorText(error));
     }
   }
 
-  async function followClipOwner(item) {
-    if (item.uid === user.uid) return;
+  async function acceptRequest(request) {
+    try {
+      await setDoc(
+        doc(db, "follows", `${request.fromUid}_${user.uid}`),
+        {
+          followerUid: request.fromUid,
+          followingUid: user.uid,
+          createdAt: serverTimestamp()
+        }
+      );
 
-    const isFollowing =
-      (profile?.following || []).includes(item.uid);
+      await deleteDoc(
+        doc(db, "followRequests", user.uid, "requests", request.id)
+      );
 
-    const personSnap = await getDoc(doc(db, "users", item.uid));
+      await notify(
+        request.fromUid,
+        `${profile?.name || "Someone"} accepted your follow request.`
+      );
+    } catch (error) {
+      Alert.alert("Request error", errorText(error));
+    }
+  }
 
-    if (personSnap.exists()) {
-      await followUser({
-        uid: item.uid
-      });
+  async function rejectRequest(request) {
+    try {
+      await deleteDoc(
+        doc(db, "followRequests", user.uid, "requests", request.id)
+      );
+    } catch (error) {
+      Alert.alert("Request error", errorText(error));
     }
   }
 
   async function searchPeople() {
-    if (!searchText.trim()) return;
+    if (!clean(searchText)) {
+      setPeople([]);
+      return;
+    }
 
     try {
-      const snap = await getDocs(collection(db, "users"));
+      const snapshot = await getDocs(
+        query(collection(db, "publicProfiles"), limit(300))
+      );
 
-      const filtered = snap.docs
-        .map(d => ({ uid: d.id, ...d.data() }))
-        .filter(p =>
-          p.uid !== user.uid &&
-          (
-            (p.name || "").toLowerCase().includes(searchText.toLowerCase()) ||
-            (p.city || "").toLowerCase().includes(searchText.toLowerCase()) ||
-            (p.email || "").toLowerCase().includes(searchText.toLowerCase())
-          )
+      const term = clean(searchText).toLowerCase();
+
+      const rows = snapshot.docs
+        .map(item => ({ uid: item.id, ...item.data() }))
+        .filter(person =>
+          person.uid !== user.uid &&
+          !blockedIds.includes(person.uid) &&
+          (`${person.name || ""} ${person.city || ""} ${person.bio || ""}`)
+            .toLowerCase().includes(term)
         );
 
-      setPeople(filtered);
-    } catch (e) {
-      Alert.alert("શોધમાં ભૂલ", e.message);
+      setPeople(rows);
+    } catch (error) {
+      Alert.alert("Search error", errorText(error));
     }
   }
 
-  async function toggleView(item) {
-    if (viewedClips.current.has(item.id)) return;
+  async function blockUser(person) {
+    if (!person?.uid || person.uid === user.uid) return;
 
-    viewedClips.current.add(item.id);
+    Alert.alert(
+      "Block account",
+      `Block ${person.name || "this user"}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Block",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await setDoc(
+                doc(db, "blocks", user.uid, "users", person.uid),
+                {
+                  uid: person.uid,
+                  createdAt: serverTimestamp()
+                }
+              );
+
+              await deleteDoc(
+                doc(db, "follows", `${user.uid}_${person.uid}`)
+              ).catch(() => {});
+
+              await deleteDoc(
+                doc(db, "follows", `${person.uid}_${user.uid}`)
+              ).catch(() => {});
+
+              setPeople(previous =>
+                previous.filter(item => item.uid !== person.uid)
+              );
+
+              Alert.alert("Blocked", "This account has been blocked.");
+            } catch (error) {
+              Alert.alert("Block error", errorText(error));
+            }
+          }
+        }
+      ]
+    );
+  }
+
+  async function unblockUser(uid) {
+    try {
+      await deleteDoc(doc(db, "blocks", user.uid, "users", uid));
+      Alert.alert("Unblocked", "Account unblocked.");
+    } catch (error) {
+      Alert.alert("Unblock error", errorText(error));
+    }
+  }
+
+  async function reportUser(person) {
+    Alert.alert(
+      "Report account",
+      "Submit a report for review?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Report",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await addDoc(collection(db, "reports"), {
+                reporterUid: user.uid,
+                reportedUid: person.uid,
+                reason: "User report",
+                status: "open",
+                createdAt: serverTimestamp()
+              });
+
+              Alert.alert(
+                "Report submitted",
+                "Thank you. Your report has been submitted."
+              );
+            } catch (error) {
+              Alert.alert("Report error", errorText(error));
+            }
+          }
+        }
+      ]
+    );
+  }
+
+  async function openChat(person) {
+    if (!person?.uid || person.uid === user.uid) return;
+
+    if (blockedIds.includes(person.uid)) {
+      return Alert.alert(
+        "Unavailable",
+        "Unblock this account to message them."
+      );
+    }
+
+    const id = chatIdFor(user.uid, person.uid);
 
     try {
-      await updateDoc(doc(db, "clips", item.id), {
-        views: increment(1)
-      });
-    } catch (e) {
-      console.log(e.message);
+      const snapshot = await getDoc(doc(db, "chats", id));
+
+      if (!snapshot.exists()) {
+        await setDoc(doc(db, "chats", id), {
+          members: [user.uid, person.uid],
+          updatedAt: serverTimestamp(),
+          lastMessage: ""
+        });
+      }
+
+      setChatUser(person);
+      setScreen("Chat");
+    } catch (error) {
+      Alert.alert("Chat error", errorText(error));
     }
   }
-
-  function openComments(item, type = "clips") {
-    setCommentItem({ ...item, type });
-  }
-
-  const displayedClips = clips.filter(item => {
-    if (clipTab === "Following") {
-      return (profile?.following || []).includes(item.uid);
-    }
-    return true;
-  });
-
-  const feedClips = followingFeed
-    ? displayedClips
-    : displayedClips;
-
-  useEffect(() => {
-    if (screen === "ApnaClips" && feedClips[activeClip]) {
-      toggleView(feedClips[activeClip]);
-    }
-  }, [screen, activeClip, clips.length, clipTab]);
-
-  function PersonCard({ person }) {
-    const isFollowing =
-      (profile?.following || []).includes(person.uid);
-
-    return (
-      <View style={styles.personCard}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.postUser}>
-            {person.name || "ApnaWorld User"}
-          </Text>
-          <Text style={styles.muted}>
-            {person.city || "Global User"}
-          </Text>
-          <Text style={styles.muted}>
-            {(person.followers || []).length} મિત્રો
-          </Text>
-        </View>
-
-        <Btn
-          title={isFollowing ? "જોડાણ દૂર કરો" : "જોડાઓ"}
-          onPress={() => followUser(person)}
-          secondary={isFollowing}
-        />
-      </View>
-    );
-  }
-
-  function PostCard({ item, type = "posts" }) {
-    const liked = (item.likes || []).includes(user.uid);
-
-    return (
-      <View style={styles.postCard}>
-        <Text style={styles.postUser}>
-          {item.userName || "ApnaWorld User"}
-        </Text>
-        {item.caption ? (
-          <Text style={styles.caption}>{item.caption}</Text>
-        ) : null}
-
-        {item.mediaType === "video" ? (
-          <PostVideo url={item.mediaUrl} />
-        ) : (
-          <Image
-            source={{ uri: item.mediaUrl }}
-            style={styles.postMedia}
-          />
-        )}
-
-        <View style={styles.actions}>
-          <TouchableOpacity onPress={() => toggleLike(item, type)}>
-            <Text>{liked ? "❤️" : "🤍"} {(item.likes || []).length}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => openComments(item, type)}>
-            <Text>💬 {(item.comments || []).length}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => toggleSave(item, type)}>
-            <Text>🔖 Save</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => shareItem(item)}>
-            <Text>↗️ Share</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  function PostVideo({ url }) {
-    const player = useVideoPlayer(url, p => {
-      p.loop = true;
-    });
-
-    return (
-      <VideoView
-        player={player}
-        style={styles.postMedia}
-        nativeControls
-        contentFit="contain"
-      />
-    );
-  }
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text>ApnaWorld શરૂ થઈ રહ્યું છે...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (!user) {
-    return (
-      <SafeAreaView style={styles.authScreen}>
-        <StatusBar barStyle="dark-content" />
-        <Text style={styles.logo}>ApnaWorld</Text>
-        <Text style={styles.tagline}>
-          તમારી દુનિયા, તમારા મિત્રો
-        </Text>
-
-        <Input value={name} onChangeText={setName} placeholder="તમારું નામ" />
-        <Input value={email} onChangeText={setEmail} placeholder="Email" />
-        <Input
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Password (6+)"
-          secureTextEntry
-        />
-        <Input value={city} onChangeText={setCity} placeholder="શહેર" />
-
-        <Btn
-          title={busy ? "રાહ જુઓ..." : "નવું એકાઉન્ટ બનાવો"}
-          onPress={register}
-        />
-        <Btn title="લોગિન કરો" onPress={login} secondary />
-        {busy && <ActivityIndicator color={COLORS.primary} />}
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-
-      {screen !== "ApnaClips" && (
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>ApnaWorld 🌍</Text>
-        </View>
-      )}
-
-      {screen === "Home" && (
-        <ScrollView>
-          <View style={styles.storyRow}>
-            <TouchableOpacity
-              onPress={() => chooseMedia("story")}
-              style={styles.storyAdd}
-            >
-              <Text style={styles.storyEmoji}>＋</Text>
-              <Text>તમારી Story</Text>
-            </TouchableOpacity>
-
-            {stories.map(s => (
-              <View key={s.id} style={styles.storyAdd}>
-                {s.mediaUrl ? (
-                  <Image
-                    source={{ uri: s.mediaUrl }}
-                    style={styles.storyImage}
-                  />
-                ) : <Text>🌟</Text>}
-                <Text numberOfLines={1}>{s.userName}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.createRow}>
-            <Btn title="＋ પોસ્ટ" onPress={() => chooseMedia("post")} />
-            <Btn title="＋ ApnaClip" onPress={() => chooseMedia("clip")} secondary />
-          </View>
-
-          {posts.map(item => (
-            <PostCard key={item.id} item={item} />
-          ))}
-
-          {!posts.length && (
-            <Text style={styles.empty}>પહેલી પોસ્ટ કરો!</Text>
-          )}
-        </ScrollView>
-      )}
-
-      {screen === "ApnaClips" && (
-        <View style={styles.clipsScreen}>
-          <View style={styles.clipsHeader}>
-            <TouchableOpacity onPress={() => setScreen("Home")}>
-              <Text style={styles.backText}>‹ ApnaWorld</Text>
-            </TouchableOpacity>
-
-            <View style={styles.clipTabs}>
-              <TouchableOpacity onPress={() => {
-                setClipTab("Following");
-                setActiveClip(0);
-              }}>
-                <Text style={[
-                  styles.clipTabText,
-                  clipTab === "Following" && styles.clipTabActive
-                ]}>Following</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => {
-                setClipTab("For You");
-                setActiveClip(0);
-              }}>
-                <Text style={[
-                  styles.clipTabText,
-                  clipTab === "For You" && styles.clipTabActive
-                ]}>For You</Text>
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity onPress={() => chooseMedia("clip")}>
-              <Text style={styles.uploadText}>＋</Text>
-            </TouchableOpacity>
-          </View>
-
-          {feedClips.length > 0 ? (
-            <FlatList
-              key={clipTab}
-              data={feedClips}
-              keyExtractor={item => item.id}
-              pagingEnabled
-              showsVerticalScrollIndicator={false}
-              initialNumToRender={2}
-              windowSize={3}
-              onMomentumScrollEnd={event => {
-                const index = Math.round(
-                  event.nativeEvent.contentOffset.y / SCREEN_HEIGHT
-                );
-                setActiveClip(index);
-              }}
-              getItemLayout={(_, index) => ({
-                length: SCREEN_HEIGHT,
-                offset: SCREEN_HEIGHT * index,
-                index
-              })}
-              renderItem={({ item, index }) => (
-                <ClipPlayer
-                  item={item}
-                  active={index === activeClip}
-                  liked={(item.likes || []).includes(user.uid)}
-                  saved={(profile?.savedPosts || []).includes(item.id)}
-                  isFollowing={(profile?.following || []).includes(item.uid)}
-                  onLike={item => toggleLike(item, "clips")}
-                  onComment={item => openComments(item, "clips")}
-                  onShare={shareItem}
-                  onSave={item => toggleSave(item, "clips")}
-                  onFollow={followClipOwner}
-                />
-              )}
-            />
-          ) : (
-            <View style={styles.center}>
-              <Text style={styles.empty}>
-                હજી વીડિયો ઉપલબ્ધ નથી.
-              </Text>
-              <Btn
-                title="પહેલો ApnaClip અપલોડ કરો"
-                onPress={() => chooseMedia("clip")}
-              />
-            </View>
-          )}
-        </View>
-      )}
-
-      {screen === "Create" && (
-        <ScrollView style={styles.page}>
-          <Text style={styles.sectionTitle}>
-            {contentType === "clip" ? "નવો ApnaClip" :
-              contentType === "story" ? "નવી Story" : "નવી પોસ્ટ"}
-          </Text>
-
-          {selectedMedia && (
-            <View>
-              {selectedMedia.type === "video" ? (
-                <Text style={styles.muted}>વીડિયો પસંદ કર્યો છે ✓</Text>
-              ) : (
-                <Image
-                  source={{ uri: selectedMedia.uri }}
-                  style={styles.postMedia}
-                />
-              )}
-            </View>
-          )}
-
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={caption}
-            onChangeText={setCaption}
-            placeholder="તમારા વીડિયોની કેપ્શન લખો..."
-            multiline
-          />
-
-          {contentType === "clip" && (
-            <>
-              <Input
-                value={soundName}
-                onChangeText={setSoundName}
-                placeholder="Music / Sound Name"
-              />
-              <Input
-                value={hashtags}
-                onChangeText={setHashtags}
-                placeholder="#Trending #ApnaWorld"
-              />
-            </>
-          )}
-
-          <Btn
-            title="ફોટો / વીડિયો પસંદ કરો"
-            onPress={() => chooseMedia(contentType)}
-            secondary
-          />
-
-          <Btn
-            title={busy ? "અપલોડ થઈ રહ્યું છે..." : "શેર કરો"}
-            onPress={createContent}
-          />
-
-          {busy && <ActivityIndicator color={COLORS.primary} />}
-        </ScrollView>
-      )}
-
-      {screen === "People" && (
-        <ScrollView style={styles.page}>
-          <Text style={styles.sectionTitle}>Global People 🌍</Text>
-
-          <Input
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="નામ અથવા શહેર શોધો"
-          />
-
-          <Btn title="શોધો" onPress={searchPeople} />
-
-          {people.map(person => (
-            <PersonCard key={person.uid} person={person} />
-          ))}
-
-          {!people.length && (
-            <Text style={styles.empty}>દુનિયાભરના લોકો શોધો.</Text>
-          )}
-        </ScrollView>
-      )}
-
-      {screen === "Notifications" && (
-        <ScrollView style={styles.page}>
-          <Text style={styles.sectionTitle}>Notifications 🔔</Text>
-
-          {notifications.map(n => (
-            <View key={n.id} style={styles.postCard}>
-              <Text>{n.message || "નવી સૂચના"}</Text>
-            </View>
-          ))}
-
-          {!notifications.length && (
-            <Text style={styles.empty}>હજુ કોઈ સૂચના નથી.</Text>
-          )}
-        </ScrollView>
-      )}
-
-      {screen === "Profile" && (
-        <ScrollView style={styles.page}>
-          <Text style={styles.sectionTitle}>મારી પ્રોફાઇલ</Text>
-          <Text style={styles.logoSmall}>ApnaWorld</Text>
-
-          <Input value={name} onChangeText={setName} placeholder="નામ" />
-          <Input value={city} onChangeText={setCity} placeholder="શહેર" />
-
-          <Text style={styles.muted}>Email: {user.email}</Text>
-          <Text style={styles.muted}>
-            મારા મિત્રો: {(profile?.followers || []).length}
-          </Text>
-          <Text style={styles.muted}>
-            હું જોડાયો છું: {(profile?.following || []).length}
-          </Text>
-
-          <TouchableOpacity
-            style={styles.privacyRow}
-            onPress={() => setPrivacy(!privacy)}
-          >
-            <Text>Private Account</Text>
-            <Text>{privacy ? "🔒 ON" : "🌍 OFF"}</Text>
-          </TouchableOpacity>
-
-          <Btn
-            title="પ્રોફાઇલ સાચવો"
-            onPress={async () => {
-              try {
-                await updateDoc(doc(db, "users", user.uid), {
-                  name: name.trim(),
-                  city: city.trim(),
-                  privateAccount: privacy
-                });
-                await loadProfile(user.uid);
-                Alert.alert("સફળ", "પ્રોફાઇલ અપડેટ થઈ.");
-              } catch (e) {
-                Alert.alert("ભૂલ", e.message);
-              }
-            }}
-          />
-
-          <Text style={styles.sectionTitle}>મારી પોસ્ટ્સ</Text>
-
-          {posts.filter(p => p.uid === user.uid).map(item => (
-            <PostCard key={item.id} item={item} />
-          ))}
-
-          <Text style={styles.sectionTitle}>મારા ApnaClips</Text>
-
-          {clips.filter(p => p.uid === user.uid).map(item => (
-            <PostCard key={item.id} item={item} type="clips" />
-          ))}
-
-          <Btn title="લોગઆઉટ" onPress={logout} secondary />
-        </ScrollView>
-      )}
-
-      {/* Comments popup */}
-      <Modal
-        visible={!!commentItem}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setCommentItem(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.commentBox}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.sectionTitle}>Comments</Text>
-              <TouchableOpacity onPress={() => setCommentItem(null)}>
-                <Text style={styles.closeText}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={{ flex: 1 }}>
-              {(commentItem?.comments || []).map((c, i) => (
-                <View key={i} style={styles.commentRow}>
-                  <Text style={styles.postUser}>{c.name}</Text>
-                  <Text>{c.text}</Text>
-                </View>
-              ))}
-            </ScrollView>
-
-            <View style={styles.chatInputRow}>
-              <TextInput
-                style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                value={commentText}
-                onChangeText={setCommentText}
-                placeholder="કોમેન્ટ લખો..."
-              />
-              <Btn title="Send" onPress={addComment} />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      <View style={styles.nav}>
-        {[
-          ["Home", "🏠", "હોમ"],
-          ["ApnaClips", "🎬", "Clips"],
-          ["People", "🔎", "શોધો"],
-          ["Notifications", "🔔", "સૂચના"],
-          ["Profile", "👤", "પ્રોફાઇલ"]
-        ].map(([s, icon, label]) => (
-          <TouchableOpacity
-            key={s}
-            style={styles.navItem}
-            onPress={() => {
-              setScreen(s);
-              if (s === "ApnaClips") setActiveClip(0);
-            }}
-          >
-            <Text style={{ fontSize: 20 }}>{icon}</Text>
-            <Text style={[
-              styles.navText,
-              screen === s && styles.activeNav
-            ]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </SafeAreaView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background
-  },
-  authScreen: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 22,
-    backgroundColor: COLORS.background
-  },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20
-  },
-  logo: {
-    fontSize: 36,
-    fontWeight: "bold",
-    color: COLORS.primary,
-    textAlign: "center"
-  },
-  logoSmall: {
-    fontSize: 25,
-    fontWeight: "bold",
-    color: COLORS.primary,
-    marginVertical: 15
-  },
-  tagline: {
-    textAlign: "center",
-    color: COLORS.grey,
-    marginBottom: 25
-  },
-  header: {
-    padding: 15,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderColor: COLORS.border
-  },
-  headerTitle: {
-    fontSize: 23,
-    fontWeight: "bold",
-    color: COLORS.primary
-  },
-  input: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 13,
-    marginBottom: 12,
-    color: COLORS.dark
-  },
-  multiline: {
-    minHeight: 100,
-    textAlignVertical: "top",
-    marginTop: 15
-  },
-  button: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginVertical: 5
-  },
-  secondaryButton: {
-    backgroundColor: "#EDE7F6"
-  },
-  buttonText: {
-    color: COLORS.white,
-    fontWeight: "bold"
-  },
-  page: {
-    padding: 14,
-    flex: 1
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: COLORS.dark,
-    marginVertical: 12
-  },
-  storyRow: {
-    flexDirection: "row",
-    padding: 12,
-    backgroundColor: COLORS.white
-  },
-  storyAdd: {
-    width: 75,
-    alignItems: "center",
-    marginRight: 10
-  },
-  storyEmoji: {
-    fontSize: 30,
-    color: COLORS.primary,
-    marginBottom: 5
-  },
-  storyImage: {
-    width: 55,
-    height: 55,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: COLORS.primary
-  },
-  createRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    padding: 8
-  },
-  postCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 14,
-    margin: 9,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border
-  },
-  postUser: {
-    fontWeight: "bold",
-    fontSize: 16,
-    color: COLORS.dark,
-    marginBottom: 6
-  },
-  caption: {
-    color: COLORS.dark,
-    marginBottom: 10,
-    fontSize: 15
-  },
-  postMedia: {
-    width: "100%",
-    height: 280,
-    backgroundColor: "#222",
-    borderRadius: 10,
-    marginVertical: 8
-  },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingTop: 12
-  },
-  empty: {
-    textAlign: "center",
-    color: COLORS.grey,
-    padding: 25
-  },
-  personCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    padding: 12,
-    marginVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7
-  },
-  muted: {
-    color: COLORS.grey,
-    marginVertical: 3
-  },
-  privacyRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    padding: 15,
-    backgroundColor: COLORS.white,
-    borderRadius: 10,
-    marginVertical: 12
-  },
-  nav: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    backgroundColor: COLORS.white,
-    borderTopWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 7
-  },
-  navItem: {
-    alignItems: "center",
-    flex: 1
-  },
-  navText: {
-    fontSize: 10,
-    color: COLORS.grey,
-    marginTop: 3
-  },
-  activeNav: {
-    color: COLORS.primary,
-    fontWeight: "bold"
-  },
-  clipsScreen: {
-    flex: 1,
-    backgroundColor: "#000"
-  },
-  clipsHeader: {
-    height: 48,
-    backgroundColor: "#000",
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    zIndex: 10
-  },
-  backText: {
-    color: COLORS.white,
-    fontSize: 15
-  },
-  clipTabs: {
-    flexDirection: "row",
-    gap: 20
-  },
-  clipTabText: {
-    color: "#AAAAAA",
-    fontWeight: "bold",
-    fontSize: 15
-  },
-  clipTabActive: {
-    color: COLORS.white,
-    textDecorationLine: "underline"
-  },
-  uploadText: {
-    color: COLORS.white,
-    fontSize: 26
-  },
-  clipPage: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT - 130,
-    backgroundColor: "#111"
-  },
-  fullVideo: {
-    ...StyleSheet.absoluteFillObject,
-    width: "100%",
-    height: "100%"
-  },
-  clipTop: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    right: 12,
-    alignItems: "center"
-  },
-  clipBrand: {
-    color: COLORS.white,
-    fontWeight: "bold",
-    fontSize: 19
-  },
-  clipFeed: {
-    color: COLORS.white,
-    marginTop: 8
-  },
-  clipRight: {
-    position: "absolute",
-    right: 10,
-    bottom: 100,
-    alignItems: "center",
-    gap: 18
-  },
-  clipIcon: {
-    fontSize: 28,
-    textAlign: "center"
-  },
-  clipCount: {
-    color: COLORS.white,
-    fontSize: 11,
-    textAlign: "center"
-  },
-  clipBottom: {
-    position: "absolute",
-    bottom: 20,
-    left: 12,
-    right: 85
-  },
-  clipUser: {
-    color: COLORS.white,
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 8
-  },
-  clipCaption: {
-    color: COLORS.white,
-    fontSize: 14,
-    marginBottom: 8
-  },
-  clipSound: {
-    color: COLORS.white,
-    fontSize: 13
-  },
-  clipViews: {
-    color: "#DDD",
-    marginTop: 6,
-    fontSize: 12
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.45)"
-  },
-  commentBox: {
-    height: "70%",
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 15
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"
-  },
-  closeText: {
-    fontSize: 22,
-    padding: 8
-  },
-  commentRow: {
-    padding: 12,
-    borderBottomWidth: 1,
-    borderColor: COLORS.border
-  },
-  chatInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8
-  }
-});
